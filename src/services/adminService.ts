@@ -39,6 +39,7 @@ export interface AdminDeliveryPartner {
   assignedcustomers?: number;
 }
 
+// Get all orders or filter by status.
 export const getAdminOrders = async (status?: string) => {
   const response = await api.get<AdminOrder[]>("/admin/orders", {
     params: status && status !== "ALL" ? { status } : {},
@@ -47,17 +48,20 @@ export const getAdminOrders = async (status?: string) => {
   return response.data;
 };
 
+// Update order status.
 export const updateAdminOrderStatus = async (
   orderId: number,
   status: string
 ) => {
-  const response = await api.patch(`/admin/orders/${orderId}/status`, {
-    status,
-  });
+  const response = await api.patch(
+    `/admin/orders/${orderId}/status`,
+    { status }
+  );
 
   return response.data;
 };
 
+// Get delivery partners.
 export const getAdminDeliveryPartners = async () => {
   const response = await api.get<AdminDeliveryPartner[]>(
     "/admin/delivery/partners"
@@ -66,12 +70,22 @@ export const getAdminDeliveryPartners = async () => {
   return response.data;
 };
 
+// Assign delivery partner.
 export const assignDeliveryPartner = async (
   orderId: number,
   partnerId: number
 ) => {
   const response = await api.patch(
     `/admin/orders/${orderId}/assign/${partnerId}`
+  );
+
+  return response.data;
+};
+
+// Mark delivered COD order as paid.
+export const markCodPaymentAsPaid = async (orderId: number) => {
+  const response = await api.patch(
+    `/admin/orders/${orderId}/cod-payment`
   );
 
   return response.data;
