@@ -7,13 +7,16 @@ import {
   Package,
   LogOut,
   Store,
+  ClipboardList,
 } from "lucide-react";
+
 import { useAuth } from "../../context/AuthContext";
 
 const menuItems = [
   { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
   { name: "Orders", path: "/admin/orders", icon: ShoppingBag },
   { name: "Products", path: "/admin/products", icon: Package },
+  { name: "Inventory", path: "/admin/inventory", icon: ClipboardList },
   { name: "Customers", path: "/admin/customers", icon: Users },
   {
     name: "Delivery Partners",
@@ -38,6 +41,7 @@ const AdminSidebar = () => {
           <div className="rounded-xl bg-emerald-500 p-2">
             <Store size={22} />
           </div>
+
           <div>
             <h1 className="text-xl font-bold">DayBasket</h1>
             <p className="text-xs text-slate-400">Admin Panel</p>
@@ -79,6 +83,7 @@ const AdminSidebar = () => {
         <p className="truncate text-sm font-semibold">
           {user?.fullName || "Administrator"}
         </p>
+
         <p className="mb-4 truncate text-xs text-slate-400">
           {user?.email}
         </p>
