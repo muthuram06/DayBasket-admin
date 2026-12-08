@@ -8,9 +8,13 @@ import {
   LogOut,
   Store,
   ClipboardList,
+  ExternalLink,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+
+const CUSTOMER_FRONTEND_URL =
+  "https://day-basket-frontend.vercel.app";
 
 const menuItems = [
   { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
@@ -36,6 +40,7 @@ const AdminSidebar = () => {
 
   return (
     <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-slate-950 text-white">
+      {/* Brand */}
       <div className="border-b border-slate-800 px-6 py-6">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-500 p-2">
@@ -49,6 +54,7 @@ const AdminSidebar = () => {
         </div>
       </div>
 
+      {/* Admin Navigation */}
       <div className="px-5 py-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Management
@@ -79,6 +85,27 @@ const AdminSidebar = () => {
         </nav>
       </div>
 
+      {/* Customer Store Link */}
+      <div className="px-5 pb-5">
+        <div className="border-t border-slate-800 pt-5">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Customer Website
+          </p>
+
+          <a
+            href={CUSTOMER_FRONTEND_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-lg border border-emerald-700/50 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/20 hover:text-white"
+          >
+            <Store size={19} />
+            <span>View Store</span>
+            <ExternalLink size={15} className="ml-auto" />
+          </a>
+        </div>
+      </div>
+
+      {/* Admin Profile and Logout */}
       <div className="mt-auto border-t border-slate-800 p-5">
         <p className="truncate text-sm font-semibold">
           {user?.fullName || "Administrator"}
