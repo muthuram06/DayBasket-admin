@@ -10,6 +10,7 @@ import AdminProducts from "./pages/admin/AdminProducts";
 import AdminInventory from "./pages/admin/AdminInventory";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminDeliveryPartners from "./pages/admin/AdminDeliveryPartners";
+import AdminSubscriptions from "./pages/admin/AdminSubscriptions";
 
 function App() {
   return (
@@ -23,9 +24,15 @@ function App() {
           <Route path="/admin/products" element={<AdminProducts />} />
           <Route path="/admin/inventory" element={<AdminInventory />} />
           <Route path="/admin/customers" element={<AdminCustomers />} />
+
           <Route
             path="/admin/delivery-partners"
             element={<AdminDeliveryPartners />}
+          />
+
+          <Route
+            path="/admin/subscriptions"
+            element={<AdminSubscriptions />}
           />
         </Route>
       </Route>

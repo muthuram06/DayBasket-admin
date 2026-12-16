@@ -9,6 +9,7 @@ import {
   Store,
   ClipboardList,
   ExternalLink,
+  CalendarDays,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -27,6 +28,11 @@ const menuItems = [
     path: "/admin/delivery-partners",
     icon: Truck,
   },
+  {
+    name: "Subscriptions",
+    path: "/admin/subscriptions",
+    icon: CalendarDays,
+  },
 ];
 
 const AdminSidebar = () => {
@@ -40,7 +46,6 @@ const AdminSidebar = () => {
 
   return (
     <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-slate-950 text-white">
-      {/* Brand */}
       <div className="border-b border-slate-800 px-6 py-6">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-500 p-2">
@@ -54,7 +59,6 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      {/* Admin Navigation */}
       <div className="px-5 py-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Management
@@ -85,7 +89,6 @@ const AdminSidebar = () => {
         </nav>
       </div>
 
-      {/* Customer Store Link */}
       <div className="px-5 pb-5">
         <div className="border-t border-slate-800 pt-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -105,7 +108,6 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      {/* Admin Profile and Logout */}
       <div className="mt-auto border-t border-slate-800 p-5">
         <p className="truncate text-sm font-semibold">
           {user?.fullName || "Administrator"}
