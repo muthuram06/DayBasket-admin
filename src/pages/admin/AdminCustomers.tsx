@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
-import {
+import type {
   AdminCustomer,
   AdminCustomerDetail,
+} from "../../services/adminService";
+
+import {
   getAdminCustomers,
   getAdminCustomerDetails,
   updateAdminCustomerStatus,
