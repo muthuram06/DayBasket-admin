@@ -1,7 +1,8 @@
-
 import api from "./api";
 
-// -------------------- ORDER TYPES --------------------
+// =====================================================
+// ORDER TYPES
+// =====================================================
 
 export interface AdminOrderItem {
   itemId: number;
@@ -42,7 +43,9 @@ export interface AdminDeliveryPartner {
   assignedcustomers?: number;
 }
 
-// -------------------- PRODUCT TYPES --------------------
+// =====================================================
+// PRODUCT TYPES
+// =====================================================
 
 export interface AdminProduct {
   id: number;
@@ -88,7 +91,37 @@ export interface AdminProductRequest {
   imageUrls: string[];
 }
 
-// -------------------- RESPONSE NORMALIZATION --------------------
+// =====================================================
+// CUSTOMER TYPES
+// =====================================================
+
+export interface AdminCustomer {
+  customerId: number;
+  userId: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isActive: boolean;
+  registeredAt: string;
+}
+
+export interface AdminCustomerAddress {
+  addressId: number;
+  addressLine: string;
+  city: string;
+  state: string;
+  pincode: string;
+  landmark: string | null;
+  isDefault: boolean;
+}
+
+export interface AdminCustomerDetail extends AdminCustomer {
+  addresses: AdminCustomerAddress[];
+}
+
+// =====================================================
+// RESPONSE NORMALIZATION
+// =====================================================
 
 const getValue = (
   obj: Record<string, any>,
@@ -99,22 +132,38 @@ const getValue = (
       return obj[key];
     }
   }
+
   return undefined;
 };
 
 const normalizeOrderItem = (raw: any): AdminOrderItem => ({
   itemId: Number(getValue(raw, "itemId", "itemid", "id") ?? 0),
-  productId: Number(getValue(raw, "productId", "productid") ?? 0),
-  productName: getValue(raw, "productName", "productname") ?? "Product",
-  productSku: getValue(raw, "productSku", "productsku") ?? "",
+
+  productId: Number(
+    getValue(raw, "productId", "productid") ?? 0
+  ),
+
+  productName:
+    getValue(raw, "productName", "productname") ?? "Product",
+
+  productSku:
+    getValue(raw, "productSku", "productsku") ?? "",
+
   quantity: Number(raw.quantity ?? 0),
+
   unit: raw.unit ?? "",
-  unitPrice: Number(getValue(raw, "unitPrice", "unitprice") ?? 0),
+
+  unitPrice: Number(
+    getValue(raw, "unitPrice", "unitprice") ?? 0
+  ),
+
   subtotal: Number(raw.subtotal ?? 0),
 });
 
 const normalizeOrder = (raw: any): AdminOrder => ({
-  orderId: Number(getValue(raw, "orderId", "orderid") ?? 0),
+  orderId: Number(
+    getValue(raw, "orderId", "orderid") ?? 0
+  ),
 
   orderNumber:
     getValue(raw, "orderNumber", "ordernumber") ?? "",
@@ -158,14 +207,22 @@ const normalizeOrder = (raw: any): AdminOrder => ({
     getValue(raw, "deliveryAddress", "deliveryaddress") ?? "",
 
   orderedAt:
-    getValue(raw, "orderedAt", "orderedat", "createdAt", "createdat") ?? "",
+    getValue(
+      raw,
+      "orderedAt",
+      "orderedat",
+      "createdAt",
+      "createdat"
+    ) ?? "",
 
   items: Array.isArray(raw.items)
     ? raw.items.map(normalizeOrderItem)
     : [],
 });
 
-// -------------------- ORDER MANAGEMENT --------------------
+// =====================================================
+// ORDER MANAGEMENT
+// =====================================================
 
 export const getAdminOrders = async (
   status?: string
@@ -210,7 +267,9 @@ export const assignDeliveryPartner = async (
   return response.data;
 };
 
-export const markCodPaymentAsPaid = async (orderId: number) => {
+export const markCodPaymentAsPaid = async (
+  orderId: number
+) => {
   const response = await api.patch(
     `/admin/orders/${orderId}/cod-payment`
   );
@@ -218,21 +277,27 @@ export const markCodPaymentAsPaid = async (orderId: number) => {
   return response.data;
 };
 
-// -------------------- PRODUCT MANAGEMENT --------------------
+// =====================================================
+// PRODUCT MANAGEMENT
+// =====================================================
 
-export const getAdminProducts = async () => {
+export const getAdminProducts = async (): Promise<AdminProduct[]> => {
   const response = await api.get<AdminProduct[]>("/admin/products");
+
   return response.data;
 };
 
-export const getAdminCategories = async () => {
-  const response = await api.get<AdminCategory[]>("/categories");
+export const getAdminCategories = async (): Promise<AdminCategory[]> => {
+  const response = await api.get<AdminCategory[]>(
+    "/admin/categories"
+  );
+
   return response.data;
 };
 
 export const createAdminProduct = async (
   request: AdminProductRequest
-) => {
+): Promise<AdminProduct> => {
   const response = await api.post<AdminProduct>(
     "/admin/products",
     request
@@ -244,7 +309,7 @@ export const createAdminProduct = async (
 export const updateAdminProduct = async (
   productId: number,
   request: AdminProductRequest
-) => {
+): Promise<AdminProduct> => {
   const response = await api.put<AdminProduct>(
     `/admin/products/${productId}`,
     request
@@ -253,9 +318,64 @@ export const updateAdminProduct = async (
   return response.data;
 };
 
-export const deleteAdminProduct = async (productId: number) => {
+export const deleteAdminProduct = async (
+  productId: number
+) => {
   const response = await api.delete(
     `/admin/products/${productId}`
+  );
+
+  return response.data;
+};
+
+// =====================================================
+// CUSTOMER MANAGEMENT
+// =====================================================
+
+// Get all customers, with optional search and status filters.
+
+export const getAdminCustomers = async (
+  search?: string,
+  active?: boolean
+): Promise<AdminCustomer[]> => {
+  const response = await api.get<AdminCustomer[]>(
+    "/admin/customers",
+    {
+      params: {
+        ...(search?.trim()
+          ? { search: search.trim() }
+          : {}),
+        ...(active !== undefined
+          ? { active }
+          : {}),
+      },
+    }
+  );
+
+  return response.data;
+};
+
+// Get individual customer profile and saved addresses.
+
+export const getAdminCustomerDetails = async (
+  customerId: number
+): Promise<AdminCustomerDetail> => {
+  const response = await api.get<AdminCustomerDetail>(
+    `/admin/customers/${customerId}`
+  );
+
+  return response.data;
+};
+
+// Activate or deactivate a customer account.
+
+export const updateAdminCustomerStatus = async (
+  customerId: number,
+  active: boolean
+): Promise<AdminCustomer> => {
+  const response = await api.patch<AdminCustomer>(
+    `/admin/customers/${customerId}/status`,
+    { active }
   );
 
   return response.data;
