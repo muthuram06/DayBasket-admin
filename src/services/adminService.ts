@@ -33,6 +33,8 @@ export interface AdminOrder {
   items: AdminOrderItem[];
 }
 
+// Legacy format used by the existing Orders page.
+// Keep these lowercase property names for compatibility.
 export interface AdminDeliveryPartner {
   userid: number;
   fullname: string;
@@ -41,6 +43,31 @@ export interface AdminDeliveryPartner {
   active: boolean;
   registeredat: string;
   assignedcustomers?: number;
+}
+
+// New backend response format used by the management page.
+export interface AdminManagedDeliveryPartner {
+  userId: number;
+  fullName: string;
+  email: string;
+  phone: string;
+  isActive: boolean;
+  registeredAt: string;
+  assignedOrders: number;
+  completedDeliveries: number;
+}
+
+export interface CreateDeliveryPartnerRequest {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+}
+
+export interface UpdateDeliveryPartnerRequest {
+  fullName: string;
+  email: string;
+  phone: string;
 }
 
 // =====================================================
@@ -120,7 +147,7 @@ export interface AdminCustomerDetail extends AdminCustomer {
 }
 
 // =====================================================
-// RESPONSE NORMALIZATION
+// RESPONSE NORMALIZATION HELPERS
 // =====================================================
 
 const getValue = (
@@ -136,8 +163,11 @@ const getValue = (
   return undefined;
 };
 
+// Normalize order items.
 const normalizeOrderItem = (raw: any): AdminOrderItem => ({
-  itemId: Number(getValue(raw, "itemId", "itemid", "id") ?? 0),
+  itemId: Number(
+    getValue(raw, "itemId", "itemid", "id") ?? 0
+  ),
 
   productId: Number(
     getValue(raw, "productId", "productid") ?? 0
@@ -160,6 +190,7 @@ const normalizeOrderItem = (raw: any): AdminOrderItem => ({
   subtotal: Number(raw.subtotal ?? 0),
 });
 
+// Normalize orders.
 const normalizeOrder = (raw: any): AdminOrder => ({
   orderId: Number(
     getValue(raw, "orderId", "orderid") ?? 0
@@ -220,10 +251,50 @@ const normalizeOrder = (raw: any): AdminOrder => ({
     : [],
 });
 
+// Normalize delivery partner response into the legacy format
+// expected by the existing Orders page.
+const normalizeOrderDeliveryPartner = (
+  raw: any
+): AdminDeliveryPartner => ({
+  userid: Number(
+    getValue(raw, "userId", "userid") ?? 0
+  ),
+
+  fullname:
+    getValue(raw, "fullName", "fullname") ?? "",
+
+  email: raw.email ?? "",
+
+  phone: raw.phone ?? "",
+
+  active: Boolean(
+    getValue(raw, "isActive", "active") ?? false
+  ),
+
+  registeredat:
+    getValue(raw, "registeredAt", "registeredat") ?? "",
+
+  assignedcustomers:
+    getValue(
+      raw,
+      "assignedOrders",
+      "assignedcustomers"
+    ) != null
+      ? Number(
+          getValue(
+            raw,
+            "assignedOrders",
+            "assignedcustomers"
+          )
+        )
+      : undefined,
+});
+
 // =====================================================
 // ORDER MANAGEMENT
 // =====================================================
 
+// Get all admin orders with optional status filtering.
 export const getAdminOrders = async (
   status?: string
 ): Promise<AdminOrder[]> => {
@@ -236,6 +307,7 @@ export const getAdminOrders = async (
     : [];
 };
 
+// Update order status.
 export const updateAdminOrderStatus = async (
   orderId: number,
   status: string
@@ -248,14 +320,22 @@ export const updateAdminOrderStatus = async (
   return response.data;
 };
 
-export const getAdminDeliveryPartners = async () => {
-  const response = await api.get<AdminDeliveryPartner[]>(
+// Get delivery partners for the existing Orders page.
+// Converts the new backend camelCase response into the
+// legacy lowercase format.
+export const getAdminDeliveryPartners = async (): Promise<
+  AdminDeliveryPartner[]
+> => {
+  const response = await api.get<any[]>(
     "/admin/delivery/partners"
   );
 
-  return response.data;
+  return Array.isArray(response.data)
+    ? response.data.map(normalizeOrderDeliveryPartner)
+    : [];
 };
 
+// Assign a delivery partner to an order.
 export const assignDeliveryPartner = async (
   orderId: number,
   partnerId: number
@@ -267,6 +347,7 @@ export const assignDeliveryPartner = async (
   return response.data;
 };
 
+// Mark COD payment as paid.
 export const markCodPaymentAsPaid = async (
   orderId: number
 ) => {
@@ -278,15 +359,81 @@ export const markCodPaymentAsPaid = async (
 };
 
 // =====================================================
+// DELIVERY PARTNER MANAGEMENT
+// =====================================================
+
+// Get all delivery partners for the management page.
+export const getAdminManagedDeliveryPartners = async (): Promise<
+  AdminManagedDeliveryPartner[]
+> => {
+  const response = await api.get<AdminManagedDeliveryPartner[]>(
+    "/admin/delivery/partners"
+  );
+
+  return response.data;
+};
+
+// Get one delivery partner.
+export const getAdminManagedDeliveryPartner = async (
+  partnerId: number
+): Promise<AdminManagedDeliveryPartner> => {
+  const response = await api.get<AdminManagedDeliveryPartner>(
+    `/admin/delivery/partners/${partnerId}`
+  );
+
+  return response.data;
+};
+
+// Create a new delivery partner.
+export const createAdminDeliveryPartner = async (
+  data: CreateDeliveryPartnerRequest
+): Promise<AdminManagedDeliveryPartner> => {
+  const response = await api.post<AdminManagedDeliveryPartner>(
+    "/admin/delivery/partners",
+    data
+  );
+
+  return response.data;
+};
+
+// Update delivery partner details.
+export const updateAdminDeliveryPartner = async (
+  partnerId: number,
+  data: UpdateDeliveryPartnerRequest
+): Promise<AdminManagedDeliveryPartner> => {
+  const response = await api.put<AdminManagedDeliveryPartner>(
+    `/admin/delivery/partners/${partnerId}`,
+    data
+  );
+
+  return response.data;
+};
+
+// Activate or deactivate a delivery partner.
+export const updateAdminDeliveryPartnerStatus = async (
+  partnerId: number,
+  active: boolean
+): Promise<{ message: string }> => {
+  const response = await api.patch<{ message: string }>(
+    `/admin/delivery/partners/${partnerId}/status`,
+    { active }
+  );
+
+  return response.data;
+};
+
+// =====================================================
 // PRODUCT MANAGEMENT
 // =====================================================
 
+// Get all products.
 export const getAdminProducts = async (): Promise<AdminProduct[]> => {
   const response = await api.get<AdminProduct[]>("/admin/products");
 
   return response.data;
 };
 
+// Get all categories.
 export const getAdminCategories = async (): Promise<AdminCategory[]> => {
   const response = await api.get<AdminCategory[]>(
     "/admin/categories"
@@ -295,6 +442,7 @@ export const getAdminCategories = async (): Promise<AdminCategory[]> => {
   return response.data;
 };
 
+// Create product.
 export const createAdminProduct = async (
   request: AdminProductRequest
 ): Promise<AdminProduct> => {
@@ -306,6 +454,7 @@ export const createAdminProduct = async (
   return response.data;
 };
 
+// Update product.
 export const updateAdminProduct = async (
   productId: number,
   request: AdminProductRequest
@@ -318,6 +467,7 @@ export const updateAdminProduct = async (
   return response.data;
 };
 
+// Delete product.
 export const deleteAdminProduct = async (
   productId: number
 ) => {
@@ -332,8 +482,7 @@ export const deleteAdminProduct = async (
 // CUSTOMER MANAGEMENT
 // =====================================================
 
-// Get all customers, with optional search and status filters.
-
+// Get all customers with optional search and status filters.
 export const getAdminCustomers = async (
   search?: string,
   active?: boolean
@@ -356,7 +505,6 @@ export const getAdminCustomers = async (
 };
 
 // Get individual customer profile and saved addresses.
-
 export const getAdminCustomerDetails = async (
   customerId: number
 ): Promise<AdminCustomerDetail> => {
@@ -368,7 +516,6 @@ export const getAdminCustomerDetails = async (
 };
 
 // Activate or deactivate a customer account.
-
 export const updateAdminCustomerStatus = async (
   customerId: number,
   active: boolean
