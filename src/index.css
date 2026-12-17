@@ -40,3 +40,14 @@ button {
 a {
   text-decoration: none;
 }
+/* Hide scrollbars while preserving scrolling */
+.admin-sidebar-scroll,
+.admin-main-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar,
+.admin-main-scroll::-webkit-scrollbar {
+  display: none;
+}

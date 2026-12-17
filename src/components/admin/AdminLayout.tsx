@@ -10,8 +10,8 @@ const AdminLayout = () => {
         <AdminSidebar />
       </div>
 
-      {/* Scrollable main content */}
-      <main className="h-full min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 md:p-6 lg:p-8">
+      {/* Main content */}
+      <main className="admin-main-scroll h-full min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 p-4 md:p-6 lg:p-8">
         <Outlet />
       </main>
 

@@ -23,16 +23,8 @@ const menuItems = [
   { name: "Products", path: "/admin/products", icon: Package },
   { name: "Inventory", path: "/admin/inventory", icon: ClipboardList },
   { name: "Customers", path: "/admin/customers", icon: Users },
-  {
-    name: "Delivery Partners",
-    path: "/admin/delivery-partners",
-    icon: Truck,
-  },
-  {
-    name: "Subscriptions",
-    path: "/admin/subscriptions",
-    icon: CalendarDays,
-  },
+  { name: "Delivery Partners", path: "/admin/delivery-partners", icon: Truck },
+  { name: "Subscriptions", path: "/admin/subscriptions", icon: CalendarDays },
 ];
 
 const AdminSidebar = () => {
@@ -45,20 +37,20 @@ const AdminSidebar = () => {
   };
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-800">
+    <aside className="flex h-full w-64 shrink-0 flex-col bg-[#064E3B] text-white">
 
       {/* BRAND */}
-      <div className="border-b border-slate-100 px-6 py-6">
+      <div className="border-b border-white/10 px-6 py-6">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-600 p-2.5 text-white shadow-sm">
+          <div className="rounded-xl bg-emerald-400 p-2.5 text-emerald-950">
             <Store size={22} />
           </div>
 
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-emerald-800">
+            <h1 className="text-xl font-extrabold tracking-tight text-white">
               DayBasket
             </h1>
-            <p className="text-xs font-medium text-slate-500">
+            <p className="text-xs font-medium text-emerald-200/70">
               Admin Panel
             </p>
           </div>
@@ -66,8 +58,8 @@ const AdminSidebar = () => {
       </div>
 
       {/* NAVIGATION */}
-      <div className="flex-1 overflow-y-auto px-4 py-6">
-        <p className="mb-4 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
+      <div className="admin-sidebar-scroll flex-1 overflow-y-auto px-4 py-6">
+        <p className="mb-4 px-3 text-xs font-bold uppercase tracking-widest text-emerald-200/60">
           Management
         </p>
 
@@ -83,8 +75,8 @@ const AdminSidebar = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 ${
                     isActive
-                      ? "bg-emerald-50 text-emerald-700 shadow-sm"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-emerald-700"
+                      ? "bg-emerald-400 text-emerald-950 shadow-md shadow-black/10"
+                      : "text-emerald-50/85 hover:bg-white/10 hover:text-white"
                   }`
                 }
               >
@@ -96,8 +88,8 @@ const AdminSidebar = () => {
         </nav>
 
         {/* CUSTOMER WEBSITE */}
-        <div className="mt-8 border-t border-slate-100 pt-6">
-          <p className="mb-4 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="mt-8 border-t border-white/10 pt-6">
+          <p className="mb-4 px-3 text-xs font-bold uppercase tracking-widest text-emerald-200/60">
             Customer Website
           </p>
 
@@ -105,7 +97,7 @@ const AdminSidebar = () => {
             href={CUSTOMER_FRONTEND_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:border-emerald-200 hover:bg-emerald-100"
+            className="flex items-center gap-3 rounded-xl border border-emerald-300/20 bg-emerald-900/50 px-4 py-3 text-sm font-semibold text-white transition hover:border-emerald-300/50 hover:bg-emerald-800"
           >
             <Store size={19} />
             <span>View Store</span>
@@ -114,19 +106,19 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      {/* USER PROFILE AND LOGOUT */}
-      <div className="border-t border-slate-100 bg-white p-5">
-        <p className="truncate text-sm font-bold text-slate-800">
+      {/* PROFILE */}
+      <div className="border-t border-white/10 bg-[#043D2F] p-5">
+        <p className="truncate text-sm font-bold text-white">
           {user?.fullName || "Administrator"}
         </p>
 
-        <p className="mb-4 truncate text-xs text-slate-500">
+        <p className="mb-4 truncate text-xs text-emerald-100/60">
           {user?.email}
         </p>
 
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-500/15 hover:text-white"
         >
           <LogOut size={18} />
           Logout
