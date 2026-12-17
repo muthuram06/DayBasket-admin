@@ -45,28 +45,33 @@ const AdminSidebar = () => {
   };
 
   return (
-    <aside className="flex h-dvh w-64 shrink-0 flex-col overflow-hidden bg-slate-950 text-white">
-      {/* Logo */}
-      <div className="shrink-0 border-b border-slate-800 px-6 py-6">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-800">
+
+      {/* BRAND */}
+      <div className="border-b border-slate-100 px-6 py-6">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-500 p-2">
+          <div className="rounded-xl bg-emerald-600 p-2.5 text-white shadow-sm">
             <Store size={22} />
           </div>
 
           <div>
-            <h1 className="text-xl font-bold">DayBasket</h1>
-            <p className="text-xs text-slate-400">Admin Panel</p>
+            <h1 className="text-xl font-extrabold tracking-tight text-emerald-800">
+              DayBasket
+            </h1>
+            <p className="text-xs font-medium text-slate-500">
+              Admin Panel
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Navigation */}
-      <div className="flex-1 overflow-y-auto px-5 py-5">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+      {/* NAVIGATION */}
+      <div className="flex-1 overflow-y-auto px-4 py-6">
+        <p className="mb-4 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
           Management
         </p>
 
-        <nav className="space-y-2">
+        <nav className="space-y-1.5">
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -76,23 +81,23 @@ const AdminSidebar = () => {
                 to={item.path}
                 end={item.path === "/admin"}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
+                  `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-200 ${
                     isActive
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      ? "bg-emerald-50 text-emerald-700 shadow-sm"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-emerald-700"
                   }`
                 }
               >
-                <Icon size={19} />
+                <Icon size={19} strokeWidth={2} />
                 {item.name}
               </NavLink>
             );
           })}
         </nav>
 
-        {/* Customer Website */}
-        <div className="mt-6 border-t border-slate-800 pt-5">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+        {/* CUSTOMER WEBSITE */}
+        <div className="mt-8 border-t border-slate-100 pt-6">
+          <p className="mb-4 px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
             Customer Website
           </p>
 
@@ -100,7 +105,7 @@ const AdminSidebar = () => {
             href={CUSTOMER_FRONTEND_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-lg border border-emerald-700/50 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/20 hover:text-white"
+            className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:border-emerald-200 hover:bg-emerald-100"
           >
             <Store size={19} />
             <span>View Store</span>
@@ -109,19 +114,19 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      {/* User and Logout */}
-      <div className="shrink-0 border-t border-slate-800 p-5">
-        <p className="truncate text-sm font-semibold">
+      {/* USER PROFILE AND LOGOUT */}
+      <div className="border-t border-slate-100 bg-white p-5">
+        <p className="truncate text-sm font-bold text-slate-800">
           {user?.fullName || "Administrator"}
         </p>
 
-        <p className="mb-4 truncate text-xs text-slate-400">
+        <p className="mb-4 truncate text-xs text-slate-500">
           {user?.email}
         </p>
 
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm text-red-300 transition hover:bg-red-500/10"
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
         >
           <LogOut size={18} />
           Logout
