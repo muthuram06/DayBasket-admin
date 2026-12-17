@@ -45,8 +45,9 @@ const AdminSidebar = () => {
   };
 
   return (
-    <aside className="flex min-h-screen w-64 shrink-0 flex-col bg-slate-950 text-white">
-      <div className="border-b border-slate-800 px-6 py-6">
+    <aside className="flex h-dvh w-64 shrink-0 flex-col overflow-hidden bg-slate-950 text-white">
+      {/* Logo */}
+      <div className="shrink-0 border-b border-slate-800 px-6 py-6">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-emerald-500 p-2">
             <Store size={22} />
@@ -59,7 +60,8 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      <div className="px-5 py-5">
+      {/* Navigation */}
+      <div className="flex-1 overflow-y-auto px-5 py-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
           Management
         </p>
@@ -87,10 +89,9 @@ const AdminSidebar = () => {
             );
           })}
         </nav>
-      </div>
 
-      <div className="px-5 pb-5">
-        <div className="border-t border-slate-800 pt-5">
+        {/* Customer Website */}
+        <div className="mt-6 border-t border-slate-800 pt-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
             Customer Website
           </p>
@@ -108,7 +109,8 @@ const AdminSidebar = () => {
         </div>
       </div>
 
-      <div className="mt-auto border-t border-slate-800 p-5">
+      {/* User and Logout */}
+      <div className="shrink-0 border-t border-slate-800 p-5">
         <p className="truncate text-sm font-semibold">
           {user?.fullName || "Administrator"}
         </p>
