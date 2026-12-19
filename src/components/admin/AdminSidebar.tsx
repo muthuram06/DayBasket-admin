@@ -10,6 +10,7 @@ import {
   ClipboardList,
   ExternalLink,
   CalendarDays,
+  Tags,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -21,6 +22,7 @@ const menuItems = [
   { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
   { name: "Orders", path: "/admin/orders", icon: ShoppingBag },
   { name: "Products", path: "/admin/products", icon: Package },
+  { name: "Categories", path: "/admin/categories", icon: Tags },
   { name: "Inventory", path: "/admin/inventory", icon: ClipboardList },
   { name: "Customers", path: "/admin/customers", icon: Users },
   { name: "Delivery Partners", path: "/admin/delivery-partners", icon: Truck },

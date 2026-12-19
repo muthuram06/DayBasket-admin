@@ -103,6 +103,45 @@ export interface AdminCategory {
   isActive?: boolean;
 }
 
+
+export interface AdminCategoryRequest {
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl: string;
+  isActive: boolean;
+}
+
+export const createAdminCategory = async (
+  request: AdminCategoryRequest
+): Promise<AdminCategory> => {
+  const response = await api.post<AdminCategory>(
+    "/admin/categories",
+    request
+  );
+  return response.data;
+};
+
+export const updateAdminCategory = async (
+  categoryId: number,
+  request: AdminCategoryRequest
+): Promise<AdminCategory> => {
+  const response = await api.put<AdminCategory>(
+    `/admin/categories/${categoryId}`,
+    request
+  );
+  return response.data;
+};
+
+export const deleteAdminCategory = async (
+  categoryId: number
+) => {
+  const response = await api.delete(
+    `/admin/categories/${categoryId}`
+  );
+  return response.data;
+};
+
 export interface AdminProductRequest {
   categoryId: number;
   name: string;
