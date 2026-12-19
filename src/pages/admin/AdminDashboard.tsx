@@ -1,19 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  ShoppingBag,
-  Package,
-  Users,
-  Truck,
-  IndianRupee,
+  Activity,
   AlertTriangle,
-  RefreshCw,
-  XCircle,
   ArrowRight,
-  Loader2,
+  ArrowUpRight,
+  Boxes,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  IndianRupee,
   LayoutDashboard,
+  Package,
+  RefreshCw,
+  ShoppingBag,
+  Truck,
+  Users,
+  XCircle,
 } from "lucide-react";
 
 import {
@@ -30,157 +35,246 @@ import type {
   AdminDeliveryPartner,
 } from "../../services/adminService";
 
+const LOW_STOCK_LIMIT = 5;
+
 type MetricState<T> = {
   data: T | null;
   loading: boolean;
   error: boolean;
 };
 
-const LOW_STOCK_LIMIT = 5;
+const initialMetric = <T,>(): MetricState<T> => ({
+  data: null,
+  loading: true,
+  error: false,
+});
+
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+const formatDate = (value?: string | null): string => {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const normalizeStatus = (status?: string | null): string => {
+  return status?.trim().toUpperCase() || "UNKNOWN";
+};
 
 const AdminDashboard = () => {
-  const [orders, setOrders] = useState<MetricState<AdminOrder[]>>({
-    data: null,
-    loading: true,
-    error: false,
-  });
+  const [orders, setOrders] =
+    useState<MetricState<AdminOrder[]>>(initialMetric());
 
-  const [products, setProducts] = useState<MetricState<AdminProduct[]>>({
-    data: null,
-    loading: true,
-    error: false,
-  });
+  const [products, setProducts] =
+    useState<MetricState<AdminProduct[]>>(initialMetric());
 
-  const [customers, setCustomers] = useState<MetricState<AdminCustomer[]>>({
-    data: null,
-    loading: true,
-    error: false,
-  });
+  const [customers, setCustomers] =
+    useState<MetricState<AdminCustomer[]>>(initialMetric());
 
-  const [partners, setPartners] = useState<
-    MetricState<AdminDeliveryPartner[]>
-  >({
-    data: null,
-    loading: true,
-    error: false,
-  });
+  const [partners, setPartners] =
+    useState<MetricState<AdminDeliveryPartner[]>>(initialMetric());
 
+  const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [refreshError, setRefreshError] = useState("");
 
-  const loadDashboard = async () => {
-    setOrders((previous) => ({ ...previous, loading: true }));
-    setProducts((previous) => ({ ...previous, loading: true }));
-    setCustomers((previous) => ({ ...previous, loading: true }));
-    setPartners((previous) => ({ ...previous, loading: true }));
+  // =====================================================
+  // LOAD DASHBOARD DATA
+  // =====================================================
 
-    const results = await Promise.allSettled([
-      getAdminOrders(),
-      getAdminProducts(),
-      getAdminCustomers(),
-      getAdminDeliveryPartners(),
-    ]);
+  const loadDashboard = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshError("");
 
-    const [orderResult, productResult, customerResult, partnerResult] =
-      results;
+    setOrders((previous) => ({
+      ...previous,
+      loading: true,
+    }));
 
-    if (orderResult.status === "fulfilled") {
-      setOrders({
-        data: orderResult.value,
-        loading: false,
-        error: false,
-      });
-    } else {
-      console.error("Dashboard orders API failed:", orderResult.reason);
-      setOrders({ data: null, loading: false, error: true });
+    setProducts((previous) => ({
+      ...previous,
+      loading: true,
+    }));
+
+    setCustomers((previous) => ({
+      ...previous,
+      loading: true,
+    }));
+
+    setPartners((previous) => ({
+      ...previous,
+      loading: true,
+    }));
+
+    try {
+      const results = await Promise.allSettled([
+        getAdminOrders(),
+        getAdminProducts(),
+        getAdminCustomers(),
+        getAdminDeliveryPartners(),
+      ]);
+
+      const [
+        orderResult,
+        productResult,
+        customerResult,
+        partnerResult,
+      ] = results;
+
+      if (orderResult.status === "fulfilled") {
+        setOrders({
+          data: orderResult.value,
+          loading: false,
+          error: false,
+        });
+      } else {
+        console.error("Orders API failed:", orderResult.reason);
+
+        setOrders((previous) => ({
+          ...previous,
+          loading: false,
+          error: true,
+        }));
+      }
+
+      if (productResult.status === "fulfilled") {
+        setProducts({
+          data: productResult.value,
+          loading: false,
+          error: false,
+        });
+      } else {
+        console.error("Products API failed:", productResult.reason);
+
+        setProducts((previous) => ({
+          ...previous,
+          loading: false,
+          error: true,
+        }));
+      }
+
+      if (customerResult.status === "fulfilled") {
+        setCustomers({
+          data: customerResult.value,
+          loading: false,
+          error: false,
+        });
+      } else {
+        console.error("Customers API failed:", customerResult.reason);
+
+        setCustomers((previous) => ({
+          ...previous,
+          loading: false,
+          error: true,
+        }));
+      }
+
+      if (partnerResult.status === "fulfilled") {
+        setPartners({
+          data: partnerResult.value,
+          loading: false,
+          error: false,
+        });
+      } else {
+        console.error(
+          "Delivery partners API failed:",
+          partnerResult.reason
+        );
+
+        setPartners((previous) => ({
+          ...previous,
+          loading: false,
+          error: true,
+        }));
+      }
+
+      if (results.every((result) => result.status === "rejected")) {
+        setRefreshError(
+          "Dashboard data could not be loaded. Please try again."
+        );
+      } else {
+        setLastUpdated(new Date());
+      }
+    } catch (error) {
+      console.error("Dashboard loading failed:", error);
+
+      setRefreshError("Unable to load dashboard information.");
+    } finally {
+      setRefreshing(false);
     }
-
-    if (productResult.status === "fulfilled") {
-      setProducts({
-        data: productResult.value,
-        loading: false,
-        error: false,
-      });
-    } else {
-      console.error("Dashboard products API failed:", productResult.reason);
-      setProducts({ data: null, loading: false, error: true });
-    }
-
-    if (customerResult.status === "fulfilled") {
-      setCustomers({
-        data: customerResult.value,
-        loading: false,
-        error: false,
-      });
-    } else {
-      console.error("Dashboard customers API failed:", customerResult.reason);
-      setCustomers({ data: null, loading: false, error: true });
-    }
-
-    if (partnerResult.status === "fulfilled") {
-      setPartners({
-        data: partnerResult.value,
-        loading: false,
-        error: false,
-      });
-    } else {
-      console.error("Dashboard delivery partners API failed:", partnerResult.reason);
-      setPartners({ data: null, loading: false, error: true });
-    }
-
-    setLastUpdated(new Date());
-  };
+  }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  // =====================================================
+  // PREPARE DASHBOARD DATA
+  // =====================================================
 
   const orderList = orders.data ?? [];
   const productList = products.data ?? [];
   const customerList = customers.data ?? [];
   const partnerList = partners.data ?? [];
 
-  const totalOrders = orderList.length;
-
-  // Revenue includes only orders whose payment status is PAID.
-  const collectedRevenue = orderList
-    .filter(
-      (order) =>
-        order.paymentStatus?.toUpperCase() === "PAID" &&
-        order.status?.toUpperCase() !== "CANCELLED"
-    )
-    .reduce((total, order) => total + (order.totalAmount || 0), 0);
+  const activeProducts = productList.filter(
+    (product) => product.isActive
+  );
 
   const activePartners = partnerList.filter(
     (partner) => partner.active
-  ).length;
+  );
 
-  const lowStockProducts = productList.filter(
+  const collectedRevenue = orderList
+    .filter(
+      (order) =>
+        normalizeStatus(order.paymentStatus) === "PAID" &&
+        normalizeStatus(order.status) !== "CANCELLED"
+    )
+    .reduce(
+      (total, order) =>
+        total + Number(order.totalAmount || 0),
+      0
+    );
+
+  const pendingOrders = orderList.filter((order) =>
+    ["PLACED", "CONFIRMED", "PROCESSING"].includes(
+      normalizeStatus(order.status)
+    )
+  );
+
+  const deliveredOrders = orderList.filter(
+    (order) =>
+      normalizeStatus(order.status) === "DELIVERED"
+  );
+
+  const lowStockProducts = activeProducts.filter(
     (product) =>
-      product.isActive && product.stockQuantity > 0 &&
+      product.stockQuantity > 0 &&
       product.stockQuantity <= LOW_STOCK_LIMIT
   );
 
-  const outOfStockProducts = productList.filter(
-    (product) => product.isActive && product.stockQuantity <= 0
+  const outOfStockProducts = activeProducts.filter(
+    (product) => product.stockQuantity <= 0
   );
-
-  const orderStatuses = useMemo(() => {
-    const statuses = [
-      { name: "Placed", key: "PLACED", color: "bg-blue-500" },
-      { name: "Confirmed", key: "CONFIRMED", color: "bg-indigo-500" },
-      { name: "Processing", key: "PROCESSING", color: "bg-amber-500" },
-      { name: "Out for delivery", key: "OUT_FOR_DELIVERY", color: "bg-purple-500" },
-      { name: "Delivered", key: "DELIVERED", color: "bg-emerald-500" },
-      { name: "Cancelled", key: "CANCELLED", color: "bg-red-500" },
-    ];
-
-    return statuses.map((status) => ({
-      ...status,
-      count: orderList.filter(
-        (order) => order.status?.toUpperCase() === status.key
-      ).length,
-    }));
-  }, [orderList]);
 
   const recentOrders = useMemo(() => {
     return [...orderList]
@@ -189,295 +283,415 @@ const AdminDashboard = () => {
           new Date(b.orderedAt).getTime() -
           new Date(a.orderedAt).getTime()
       )
-      .slice(0, 5);
+      .slice(0, 6);
   }, [orderList]);
 
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
+  const orderStatuses = useMemo(() => {
+    const definitions = [
+      {
+        name: "Placed",
+        key: "PLACED",
+        color: "bg-blue-500",
+      },
+      {
+        name: "Confirmed",
+        key: "CONFIRMED",
+        color: "bg-indigo-500",
+      },
+      {
+        name: "Processing",
+        key: "PROCESSING",
+        color: "bg-amber-500",
+      },
+      {
+        name: "Out for delivery",
+        key: "OUT_FOR_DELIVERY",
+        color: "bg-violet-500",
+      },
+      {
+        name: "Delivered",
+        key: "DELIVERED",
+        color: "bg-emerald-500",
+      },
+      {
+        name: "Cancelled",
+        key: "CANCELLED",
+        color: "bg-red-500",
+      },
+    ];
 
-  const formatDate = (value: string) => {
-    if (!value) return "—";
+    return definitions.map((status) => ({
+      ...status,
+      count: orderList.filter(
+        (order) =>
+          normalizeStatus(order.status) === status.key
+      ).length,
+    }));
+  }, [orderList]);
 
-    const date = new Date(value);
+  const updatedTime = lastUpdated
+    ? lastUpdated.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
 
-    if (Number.isNaN(date.getTime())) return "—";
-
-    return date.toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const formatLastUpdated = () => {
-    if (!lastUpdated) return "";
-
-    return lastUpdated.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  // =====================================================
+  // MAIN UI
+  // =====================================================
 
   return (
-    <div className="space-y-7">
-      {/* Dashboard heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-700">
-            <LayoutDashboard size={17} />
-            DayBasket Administration
-          </div>
+    <div className="space-y-7 pb-8">
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Dashboard
-          </h1>
+      {/* Dashboard Header */}
 
-          <p className="mt-2 text-sm text-slate-500">
-            Monitor your store, orders, customers and delivery operations.
-          </p>
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#064E3B] via-[#087653] to-[#059669] px-6 py-7 text-white shadow-lg sm:px-8 sm:py-9">
 
-          {lastUpdated && (
-            <p className="mt-2 text-xs text-slate-400">
-              Last updated at {formatLastUpdated()}
+        <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border border-white/10" />
+
+        <div className="pointer-events-none absolute -bottom-28 right-24 h-64 w-64 rounded-full border border-white/10" />
+
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-emerald-50">
+              <Activity size={14} />
+              DAYBASKET BUSINESS OVERVIEW
+            </div>
+
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Dashboard
+            </h1>
+
+            <p className="mt-2 max-w-xl text-sm leading-6 text-emerald-50/80">
+              Monitor your store performance, orders,
+              inventory and delivery operations from one place.
             </p>
-          )}
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-emerald-50/80">
+
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays size={14} />
+
+                {new Date().toLocaleDateString("en-IN", {
+                  weekday: "long",
+                  day: "2-digit",
+                  month: "long",
+                  year: "numeric",
+                })}
+              </span>
+
+              {lastUpdated && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1 w-1 rounded-full bg-emerald-200" />
+                  Updated at {updatedTime}
+                </span>
+              )}
+
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            disabled={refreshing}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white px-5 py-3 text-sm font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            <RefreshCw
+              size={17}
+              className={refreshing ? "animate-spin" : ""}
+            />
+
+            {refreshing ? "Refreshing..." : "Refresh Dashboard"}
+          </button>
+
         </div>
+      </section>
 
-        <button
-          onClick={loadDashboard}
-          disabled={
-            orders.loading ||
-            products.loading ||
-            customers.loading ||
-            partners.loading
-          }
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            size={17}
-            className={
-              orders.loading ||
-              products.loading ||
-              customers.loading ||
-              partners.loading
-                ? "animate-spin"
-                : ""
-            }
+      {/* Refresh Error */}
+
+      {refreshError && (
+        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertTriangle size={19} />
+          {refreshError}
+        </div>
+      )}
+
+      {/* Business Overview */}
+
+      <section>
+        <SectionHeading
+          title="Business Overview"
+          subtitle="Your store's key operational numbers."
+        />
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+          <MetricCard
+            title="Total Orders"
+            value={orderList.length}
+            loading={orders.loading}
+            error={orders.error}
+            description={`${pendingOrders.length} orders awaiting completion`}
+            icon={<ShoppingBag size={21} />}
+            tone="blue"
+            link="/admin/orders"
           />
-          Refresh Dashboard
-        </button>
-      </div>
 
-      {/* Main metric cards */}
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          title="Total Orders"
-          value={totalOrders}
-          loading={orders.loading}
-          error={orders.error}
-          icon={<ShoppingBag size={21} />}
-          color="blue"
-          description="All recorded orders"
-          link="/admin/orders"
+          <MetricCard
+            title="Collected Revenue"
+            value={formatCurrency(collectedRevenue)}
+            loading={orders.loading}
+            error={orders.error}
+            description="Successfully paid, non-cancelled orders"
+            icon={<IndianRupee size={21} />}
+            tone="green"
+            link="/admin/orders"
+          />
+
+          <MetricCard
+            title="Total Customers"
+            value={customerList.length}
+            loading={customers.loading}
+            error={customers.error}
+            description="Registered customer accounts"
+            icon={<Users size={21} />}
+            tone="purple"
+            link="/admin/customers"
+          />
+
+          <MetricCard
+            title="Active Delivery Partners"
+            value={activePartners.length}
+            loading={partners.loading}
+            error={partners.error}
+            description={`${partnerList.length} registered partners`}
+            icon={<Truck size={21} />}
+            tone="orange"
+            link="/admin/delivery-partners"
+          />
+
+        </div>
+      </section>
+
+      {/* Operational Overview */}
+
+      <section>
+        <SectionHeading
+          title="Operational Overview"
+          subtitle="Understand current order and inventory activity."
         />
 
-        <MetricCard
-          title="Collected Revenue"
-          value={formatCurrency(collectedRevenue)}
-          loading={orders.loading}
-          error={orders.error}
-          icon={<IndianRupee size={21} />}
-          color="green"
-          description="Orders marked as paid"
-          link="/admin/orders"
-        />
+        <div className="mt-4 grid gap-5 xl:grid-cols-5">
 
-        <MetricCard
-          title="Total Customers"
-          value={customerList.length}
-          loading={customers.loading}
-          error={customers.error}
-          icon={<Users size={21} />}
-          color="purple"
-          description="Registered customers"
-          link="/admin/customers"
-        />
+          {/* Order Distribution */}
 
-        <MetricCard
-          title="Active Delivery Partners"
-          value={activePartners}
-          loading={partners.loading}
-          error={partners.error}
-          icon={<Truck size={21} />}
-          color="orange"
-          description={`${partnerList.length} total partners`}
-          link="/admin/delivery-partners"
-        />
-      </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-3">
 
-      {/* Operational overview */}
-      <div className="grid gap-5 xl:grid-cols-3">
-        {/* Order status */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 xl:col-span-2">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                Order Overview
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Breakdown of orders by current status.
-              </p>
-            </div>
+            <div className="flex items-start justify-between gap-3">
 
-            <Link
-              to="/admin/orders"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
-            >
-              View Orders <ArrowRight size={15} />
-            </Link>
-          </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Order Status Distribution
+                </h2>
 
-          {orders.loading ? (
-            <LoadingState />
-          ) : orders.error ? (
-            <ErrorState message="Unable to load order statistics." />
-          ) : (
-            <div className="mt-6 space-y-5">
-              {orderStatuses.map((status) => {
-                const percentage =
-                  totalOrders > 0
-                    ? (status.count / totalOrders) * 100
-                    : 0;
-
-                return (
-                  <div key={status.key}>
-                    <div className="mb-2 flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700">
-                        {status.name}
-                      </span>
-                      <span className="font-semibold tabular-nums text-slate-900">
-                        {status.count}
-                      </span>
-                    </div>
-
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full ${status.color}`}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Inventory alerts */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                Inventory Alerts
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Products requiring attention.
-              </p>
-            </div>
-
-            <div className="rounded-lg bg-amber-50 p-2.5 text-amber-600">
-              <AlertTriangle size={21} />
-            </div>
-          </div>
-
-          {products.loading ? (
-            <LoadingState />
-          ) : products.error ? (
-            <ErrorState message="Unable to load inventory." />
-          ) : (
-            <>
-              <div className="mt-6 space-y-4">
-                <div className="flex items-center justify-between rounded-lg bg-red-50 p-4">
-                  <div className="flex items-center gap-3">
-                    <XCircle className="text-red-600" size={22} />
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        Out of Stock
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        No available units
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="text-2xl font-bold text-red-600">
-                    {outOfStockProducts.length}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between rounded-lg bg-amber-50 p-4">
-                  <div className="flex items-center gap-3">
-                    <AlertTriangle className="text-amber-600" size={22} />
-                    <div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        Low Stock
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        1 to {LOW_STOCK_LIMIT} units
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className="text-2xl font-bold text-amber-600">
-                    {lowStockProducts.length}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className="text-sm text-slate-500">
-                    Total active products
-                  </span>
-                  <span className="font-bold text-slate-900">
-                    {productList.filter((p) => p.isActive).length}
-                  </span>
-                </div>
+                <p className="mt-1 text-sm text-slate-500">
+                  Current status of all recorded orders.
+                </p>
               </div>
 
-              <Link
-                to="/admin/inventory"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Manage Inventory <ArrowRight size={16} />
-              </Link>
-            </>
-          )}
-        </section>
-      </div>
+              <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
+                <ShoppingBag size={20} />
+              </div>
 
-      {/* Recent orders */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            </div>
+
+            {orders.loading ? (
+              <LoadingState />
+            ) : orders.error ? (
+              <ErrorState message="Unable to load order statistics." />
+            ) : orderList.length === 0 ? (
+              <EmptyState
+                icon={<ShoppingBag size={25} />}
+                title="No orders yet"
+                description="Customer orders will appear here."
+              />
+            ) : (
+              <>
+                <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
+
+                  <div>
+                    <p className="text-3xl font-bold tracking-tight text-slate-900">
+                      {orderList.length}
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      Total recorded orders
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-emerald-700">
+                      {deliveredOrders.length} delivered
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {pendingOrders.length} pending / processing
+                    </p>
+                  </div>
+
+                </div>
+
+                <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-slate-100">
+
+                  {orderStatuses.map((status) =>
+                    status.count > 0 ? (
+                      <div
+                        key={status.key}
+                        className={status.color}
+                        style={{
+                          width: `${
+                            (status.count / orderList.length) * 100
+                          }%`,
+                        }}
+                        title={`${status.name}: ${status.count}`}
+                      />
+                    ) : null
+                  )}
+
+                </div>
+
+                <div className="mt-6 grid gap-x-5 gap-y-4 sm:grid-cols-2">
+
+                  {orderStatuses.map((status) => (
+                    <div
+                      key={status.key}
+                      className="flex items-center justify-between gap-3"
+                    >
+
+                      <div className="flex min-w-0 items-center gap-2">
+
+                        <span
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${status.color}`}
+                        />
+
+                        <span className="truncate text-sm text-slate-600">
+                          {status.name}
+                        </span>
+
+                      </div>
+
+                      <span className="text-sm font-bold tabular-nums text-slate-900">
+                        {status.count}
+                      </span>
+
+                    </div>
+                  ))}
+
+                </div>
+              </>
+            )}
+
+          </div>
+
+          {/* Inventory Health */}
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+
+            <div className="flex items-start justify-between">
+
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Inventory Health
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Products requiring attention.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600">
+                <Boxes size={20} />
+              </div>
+
+            </div>
+
+            {products.loading ? (
+              <LoadingState />
+            ) : products.error ? (
+              <ErrorState message="Unable to load inventory information." />
+            ) : (
+              <>
+                <div className="mt-6 space-y-3">
+
+                  <InventoryAlert
+                    title="Out of Stock"
+                    description="Products with zero available stock"
+                    count={outOfStockProducts.length}
+                    tone="red"
+                    icon={<XCircle size={20} />}
+                  />
+
+                  <InventoryAlert
+                    title="Low Stock"
+                    description={`Between 1 and ${LOW_STOCK_LIMIT} units`}
+                    count={lowStockProducts.length}
+                    tone="amber"
+                    icon={<AlertTriangle size={20} />}
+                  />
+
+                </div>
+
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+
+                  <span className="text-sm text-slate-500">
+                    Active products
+                  </span>
+
+                  <span className="text-lg font-bold text-slate-900">
+                    {activeProducts.length}
+                  </span>
+
+                </div>
+
+                <Link
+                  to="/admin/inventory"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  Manage Inventory
+                  <ArrowRight size={16} />
+                </Link>
+              </>
+            )}
+
+          </div>
+        </div>
+      </section>
+
+      {/* Recent Orders */}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+
           <div>
-            <h2 className="font-semibold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900">
               Recent Orders
             </h2>
+
             <p className="mt-1 text-sm text-slate-500">
-              Latest five orders placed by customers.
+              Latest six orders received by your store.
             </p>
           </div>
 
           <Link
             to="/admin/orders"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+            className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700 hover:text-emerald-900"
           >
-            View All Orders <ArrowRight size={15} />
+            View All Orders
+            <ArrowRight size={16} />
           </Link>
+
         </div>
 
         {orders.loading ? (
@@ -485,117 +699,164 @@ const AdminDashboard = () => {
         ) : orders.error ? (
           <ErrorState message="Unable to load recent orders." />
         ) : recentOrders.length === 0 ? (
-          <div className="px-5 py-12 text-center">
-            <ShoppingBag
-              size={34}
-              className="mx-auto mb-3 text-slate-300"
-            />
-            <p className="font-medium text-slate-700">
-              No orders available
-            </p>
-            <p className="mt-1 text-sm text-slate-500">
-              New customer orders will appear here.
-            </p>
-          </div>
+          <EmptyState
+            icon={<ShoppingBag size={26} />}
+            title="No orders available"
+            description="New customer orders will appear here."
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+
+            <table className="w-full min-w-[800px] text-left">
+
+              <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+
                 <tr>
-                  <th className="px-5 py-4">Order</th>
-                  <th className="px-5 py-4">Customer</th>
-                  <th className="px-5 py-4">Date</th>
-                  <th className="px-5 py-4">Amount</th>
-                  <th className="px-5 py-4">Payment</th>
-                  <th className="px-5 py-4">Status</th>
+                  <th className="px-6 py-4">Order ID</th>
+                  <th className="px-6 py-4">Customer</th>
+                  <th className="px-6 py-4">Order Date</th>
+                  <th className="px-6 py-4">Amount</th>
+                  <th className="px-6 py-4">Payment</th>
+                  <th className="px-6 py-4">Order Status</th>
                 </tr>
+
               </thead>
 
               <tbody className="divide-y divide-slate-100">
+
                 {recentOrders.map((order) => (
                   <tr
                     key={order.orderId}
-                    className="hover:bg-slate-50"
+                    className="transition hover:bg-slate-50/80"
                   >
-                    <td className="px-5 py-4 font-semibold text-slate-800">
-                      {order.orderNumber || `#${order.orderId}`}
+
+                    <td className="px-6 py-4">
+
+                      <Link
+                        to="/admin/orders"
+                        className="font-bold text-emerald-700 hover:underline"
+                      >
+                        {order.orderNumber || `#${order.orderId}`}
+                      </Link>
+
                     </td>
 
-                    <td className="px-5 py-4">
-                      <p className="font-medium text-slate-800">
-                        {order.customerName}
+                    <td className="px-6 py-4">
+
+                      <p className="text-sm font-semibold text-slate-800">
+                        {order.customerName || "Customer"}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {order.customerEmail}
+
+                      <p className="mt-1 text-xs text-slate-500">
+                        {order.customerEmail || "—"}
                       </p>
+
                     </td>
 
-                    <td className="px-5 py-4 text-slate-500">
+                    <td className="px-6 py-4 text-sm text-slate-500">
                       {formatDate(order.orderedAt)}
                     </td>
 
-                    <td className="px-5 py-4 font-semibold text-slate-800">
-                      {formatCurrency(order.totalAmount || 0)}
+                    <td className="px-6 py-4 text-sm font-bold text-slate-900">
+                      {formatCurrency(Number(order.totalAmount || 0))}
                     </td>
 
-                    <td className="px-5 py-4">
-                      <span className="text-xs font-medium text-slate-600">
-                        {order.paymentStatus || "PENDING"}
-                      </span>
+                    <td className="px-6 py-4">
+                      <PaymentStatus status={order.paymentStatus} />
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td className="px-6 py-4">
                       <OrderStatus status={order.status} />
                     </td>
+
                   </tr>
                 ))}
+
               </tbody>
+
             </table>
           </div>
         )}
+
       </section>
 
-      {/* Quick navigation */}
-      <section>
-        <div className="mb-4">
-          <h2 className="font-semibold text-slate-900">
-            Quick Access
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Navigate to important administration modules.
-          </p>
-        </div>
+      {/* Quick Access */}
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section>
+
+        <SectionHeading
+          title="Quick Access"
+          subtitle="Jump directly to your important management areas."
+        />
+
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
           <QuickLink
-            title="Manage Orders"
-            description="Review orders and assign delivery partners."
+            title="Orders"
+            description="Review customer orders and delivery assignments."
             path="/admin/orders"
             icon={<ShoppingBag size={21} />}
           />
 
           <QuickLink
-            title="Manage Products"
-            description="Add, edit and organize grocery products."
+            title="Products"
+            description="Manage grocery products, prices and availability."
             path="/admin/products"
             icon={<Package size={21} />}
           />
 
           <QuickLink
-            title="Manage Customers"
-            description="View customer accounts and profiles."
+            title="Customers"
+            description="View customer profiles and account information."
             path="/admin/customers"
             icon={<Users size={21} />}
           />
 
           <QuickLink
             title="Delivery Partners"
-            description="Manage your delivery team."
+            description="Manage your delivery team and operations."
             path="/admin/delivery-partners"
             icon={<Truck size={21} />}
           />
+
+          <QuickLink
+            title="Inventory"
+            description="Monitor stock and record inventory adjustments."
+            path="/admin/inventory"
+            icon={<Boxes size={21} />}
+          />
+
+          <QuickLink
+            title="Categories"
+            description="Organize your store's product categories."
+            path="/admin/categories"
+            icon={<LayoutDashboard size={21} />}
+          />
+
+          <QuickLink
+            title="Subscriptions"
+            description="Manage recurring customer subscriptions."
+            path="/admin/subscriptions"
+            icon={<CalendarDays size={21} />}
+          />
+
         </div>
       </section>
+
+      {/* Footer */}
+
+      <div className="flex flex-col justify-between gap-2 border-t border-slate-200 pt-5 text-xs text-slate-400 sm:flex-row sm:items-center">
+
+        <span>DayBasket Admin Dashboard</span>
+
+        <span>
+          {lastUpdated
+            ? `Last successful update: ${updatedTime}`
+            : "Waiting for dashboard data"}
+        </span>
+
+      </div>
+
     </div>
   );
 };
@@ -604,14 +865,38 @@ const AdminDashboard = () => {
 // REUSABLE COMPONENTS
 // =====================================================
 
+const SectionHeading = ({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle: string;
+}) => {
+  return (
+    <div>
+      <h2 className="text-lg font-bold tracking-tight text-slate-900">
+        {title}
+      </h2>
+
+      <p className="mt-1 text-sm text-slate-500">
+        {subtitle}
+      </p>
+    </div>
+  );
+};
+
+// =====================================================
+// METRIC CARD
+// =====================================================
+
 interface MetricCardProps {
   title: string;
   value: string | number;
   loading: boolean;
   error: boolean;
-  icon: ReactNode;
-  color: "blue" | "green" | "purple" | "orange";
   description: string;
+  icon: ReactNode;
+  tone: "blue" | "green" | "purple" | "orange";
   link: string;
 }
 
@@ -620,130 +905,308 @@ const MetricCard = ({
   value,
   loading,
   error,
-  icon,
-  color,
   description,
+  icon,
+  tone,
   link,
 }: MetricCardProps) => {
-  const colors = {
-    blue: "bg-blue-50 text-blue-600",
-    green: "bg-emerald-50 text-emerald-600",
-    purple: "bg-purple-50 text-purple-600",
-    orange: "bg-orange-50 text-orange-600",
+  const themes = {
+    blue: {
+      icon: "bg-blue-50 text-blue-700",
+      accent: "group-hover:border-blue-200",
+    },
+    green: {
+      icon: "bg-emerald-50 text-emerald-700",
+      accent: "group-hover:border-emerald-200",
+    },
+    purple: {
+      icon: "bg-violet-50 text-violet-700",
+      accent: "group-hover:border-violet-200",
+    },
+    orange: {
+      icon: "bg-orange-50 text-orange-700",
+      accent: "group-hover:border-orange-200",
+    },
   };
 
   return (
     <Link
       to={link}
-      className="group rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      className={`group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${themes[tone].accent}`}
     >
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-500">{title}</p>
-        <div className={`rounded-lg p-2.5 ${colors[color]}`}>
+      <div className="flex items-start justify-between">
+
+        <div>
+          <p className="text-sm font-semibold text-slate-500">
+            {title}
+          </p>
+
+          <div className="mt-4 min-h-9">
+
+            {loading ? (
+              <div className="h-8 w-28 animate-pulse rounded-lg bg-slate-100" />
+            ) : error ? (
+              <p className="text-sm font-semibold text-red-500">
+                Unavailable
+              </p>
+            ) : (
+              <p className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+                {value}
+              </p>
+            )}
+
+          </div>
+        </div>
+
+        <div className={`rounded-xl p-3 ${themes[tone].icon}`}>
           {icon}
         </div>
+
       </div>
 
-      <div className="mt-5">
-        {loading ? (
-          <Loader2
-            size={25}
-            className="animate-spin text-slate-400"
-          />
-        ) : error ? (
-          <p className="text-lg font-semibold text-slate-400">
-            Unavailable
-          </p>
-        ) : (
-          <p className="text-3xl font-bold tracking-tight text-slate-900">
-            {value}
-          </p>
-        )}
-      </div>
+      <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
 
-      <div className="mt-3 flex items-center justify-between">
-        <p className="text-xs text-slate-500">{description}</p>
-        <ArrowRight
-          size={16}
-          className="text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-600"
+        <p className="text-xs leading-5 text-slate-500">
+          {description}
+        </p>
+
+        <ArrowUpRight
+          size={17}
+          className="shrink-0 text-slate-300 transition group-hover:text-emerald-700"
         />
+
       </div>
     </Link>
   );
 };
 
-const LoadingState = () => (
-  <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-    <Loader2 size={18} className="animate-spin" />
-    Loading data...
-  </div>
-);
+// =====================================================
+// INVENTORY ALERT
+// =====================================================
 
-const ErrorState = ({ message }: { message: string }) => (
-  <div className="flex items-center justify-center gap-2 py-10 text-sm text-red-600">
-    <AlertTriangle size={18} />
-    {message}
-  </div>
-);
+const InventoryAlert = ({
+  title,
+  description,
+  count,
+  tone,
+  icon,
+}: {
+  title: string;
+  description: string;
+  count: number;
+  tone: "red" | "amber";
+  icon: ReactNode;
+}) => {
+  const styles =
+    tone === "red"
+      ? "bg-red-50 text-red-700"
+      : "bg-amber-50 text-amber-700";
 
-const OrderStatus = ({ status }: { status: string }) => {
-  const normalized = status?.toUpperCase() || "UNKNOWN";
+  return (
+    <div
+      className={`flex items-center justify-between gap-3 rounded-xl p-4 ${styles}`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+
+        <div className="shrink-0">
+          {icon}
+        </div>
+
+        <div className="min-w-0">
+          <p className="text-sm font-bold">
+            {title}
+          </p>
+
+          <p className="mt-1 text-xs opacity-75">
+            {description}
+          </p>
+        </div>
+
+      </div>
+
+      <span className="text-2xl font-extrabold tabular-nums">
+        {count}
+      </span>
+    </div>
+  );
+};
+
+// =====================================================
+// ORDER STATUS
+// =====================================================
+
+const OrderStatus = ({
+  status,
+}: {
+  status?: string | null;
+}) => {
+  const normalized = normalizeStatus(status);
 
   const styles: Record<string, string> = {
-    PLACED: "bg-blue-50 text-blue-700",
-    CONFIRMED: "bg-indigo-50 text-indigo-700",
-    PROCESSING: "bg-amber-50 text-amber-700",
-    OUT_FOR_DELIVERY: "bg-purple-50 text-purple-700",
-    DELIVERED: "bg-emerald-50 text-emerald-700",
-    CANCELLED: "bg-red-50 text-red-700",
+    PLACED: "bg-blue-50 text-blue-700 ring-blue-100",
+    CONFIRMED: "bg-indigo-50 text-indigo-700 ring-indigo-100",
+    PROCESSING: "bg-amber-50 text-amber-700 ring-amber-100",
+    OUT_FOR_DELIVERY: "bg-violet-50 text-violet-700 ring-violet-100",
+    DELIVERED: "bg-emerald-50 text-emerald-700 ring-emerald-100",
+    CANCELLED: "bg-red-50 text-red-700 ring-red-100",
   };
 
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-        styles[normalized] || "bg-slate-100 text-slate-600"
+      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset ${
+        styles[normalized] ||
+        "bg-slate-100 text-slate-600 ring-slate-200"
       }`}
     >
-      {normalized.replaceAll("_", " ")}
+      {normalized.replace(/_/g, " ")}
     </span>
   );
 };
 
-interface QuickLinkProps {
+// =====================================================
+// PAYMENT STATUS
+// =====================================================
+
+const PaymentStatus = ({
+  status,
+}: {
+  status?: string | null;
+}) => {
+  const normalized = normalizeStatus(status);
+  const paid = normalized === "PAID";
+  const failed = normalized === "FAILED";
+
+  const styles = paid
+    ? "bg-emerald-50 text-emerald-700"
+    : failed
+      ? "bg-red-50 text-red-700"
+      : "bg-amber-50 text-amber-700";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${styles}`}
+    >
+      {paid ? (
+        <CheckCircle2 size={13} />
+      ) : failed ? (
+        <XCircle size={13} />
+      ) : (
+        <Clock3 size={13} />
+      )}
+
+      {normalized.replace(/_/g, " ")}
+    </span>
+  );
+};
+
+// =====================================================
+// LOADING STATE
+// =====================================================
+
+const LoadingState = () => {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+      <RefreshCw size={17} className="animate-spin" />
+      Loading information...
+    </div>
+  );
+};
+
+// =====================================================
+// ERROR STATE
+// =====================================================
+
+const ErrorState = ({
+  message,
+}: {
+  message: string;
+}) => {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-sm text-red-600">
+      <AlertTriangle size={18} />
+      {message}
+    </div>
+  );
+};
+
+// =====================================================
+// EMPTY STATE
+// =====================================================
+
+const EmptyState = ({
+  icon,
+  title,
+  description,
+}: {
+  icon: ReactNode;
   title: string;
   description: string;
-  path: string;
-  icon: ReactNode;
-}
+}) => {
+  return (
+    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+
+      <div className="mb-3 rounded-2xl bg-slate-100 p-4 text-slate-400">
+        {icon}
+      </div>
+
+      <p className="font-bold text-slate-800">
+        {title}
+      </p>
+
+      <p className="mt-1 text-sm text-slate-500">
+        {description}
+      </p>
+
+    </div>
+  );
+};
+
+// =====================================================
+// QUICK LINK
+// =====================================================
 
 const QuickLink = ({
   title,
   description,
   path,
   icon,
-}: QuickLinkProps) => (
-  <Link
-    to={path}
-    className="group flex items-start gap-4 rounded-xl border border-slate-200 bg-white p-5 transition hover:border-emerald-200 hover:shadow-md"
-  >
-    <div className="rounded-lg bg-emerald-50 p-3 text-emerald-700">
-      {icon}
-    </div>
+}: {
+  title: string;
+  description: string;
+  path: string;
+  icon: ReactNode;
+}) => {
+  return (
+    <Link
+      to={path}
+      className="group flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md"
+    >
+      <div className="shrink-0 rounded-xl bg-emerald-50 p-3 text-emerald-700 transition group-hover:bg-emerald-100">
+        {icon}
+      </div>
 
-    <div className="min-w-0 flex-1">
-      <h3 className="font-semibold text-slate-800">{title}</h3>
-      <p className="mt-1 text-sm leading-5 text-slate-500">
-        {description}
-      </p>
-      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-        Open module
-        <ArrowRight
-          size={14}
-          className="transition group-hover:translate-x-1"
-        />
-      </span>
-    </div>
-  </Link>
-);
+      <div className="min-w-0 flex-1">
+
+        <h3 className="font-bold text-slate-900">
+          {title}
+        </h3>
+
+        <p className="mt-1 text-sm leading-5 text-slate-500">
+          {description}
+        </p>
+
+        <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+          Open module
+
+          <ArrowRight
+            size={14}
+            className="transition group-hover:translate-x-1"
+          />
+        </span>
+
+      </div>
+    </Link>
+  );
+};
 
 export default AdminDashboard;

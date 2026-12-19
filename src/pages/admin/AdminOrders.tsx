@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  RefreshCw,
+  Package,
+  User,
+  MapPin,
+  Phone,
+  Mail,
+  Truck,
+  CreditCard,
+  CheckCircle2,
+  Clock,
+  Users,
+  ShoppingBag,
+} from "lucide-react";
+
+import {
   getAdminOrders,
   getAdminDeliveryPartners,
   updateAdminOrderStatus,
@@ -46,7 +61,9 @@ const AdminOrders = () => {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [partners, setPartners] = useState<AdminDeliveryPartner[]>([]);
   const [filter, setFilter] = useState("ALL");
-  const [draftStatuses, setDraftStatuses] = useState<Record<number, string>>({});
+  const [draftStatuses, setDraftStatuses] = useState<Record<number, string>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -172,73 +189,146 @@ const AdminOrders = () => {
     }
   };
 
+  const activePartnerCount = partners.length;
+
+  const pendingOrders = orders.filter(
+    (order) =>
+      order.status !== "DELIVERED" &&
+      order.status !== "CANCELLED"
+  ).length;
+
+  const assignedOrders = orders.filter(
+    (order) => order.deliveryPartnerId !== null
+  ).length;
+
+  const totalRevenue = orders
+    .filter((order) => order.paymentStatus === "PAID")
+    .reduce((total, order) => total + order.totalAmount, 0);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">
+          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">
+            Order Management
+          </p>
+          <h1 className="mt-1 text-3xl font-bold text-slate-900">
             Manage Orders
           </h1>
-          <p className="mt-2 text-slate-500">
-            View customer orders, update order status and assign delivery
-            partners.
+          <p className="mt-2 text-sm text-slate-500">
+            Manage customer orders, delivery assignments and payments.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => {
             loadOrders();
             loadPartners();
           }}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
         >
+          <RefreshCw size={16} />
           Refresh Orders
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <div>
-          <p className="text-sm text-slate-500">
-            Total orders displayed
-          </p>
-          <p className="text-2xl font-bold text-slate-900">
-            {orders.length}
-          </p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          title="Total Orders"
+          value={orders.length}
+          icon={<ShoppingBag size={21} />}
+          color="blue"
+        />
+
+        <SummaryCard
+          title="Pending Orders"
+          value={pendingOrders}
+          icon={<Clock size={21} />}
+          color="orange"
+        />
+
+        <SummaryCard
+          title="Assigned Orders"
+          value={assignedOrders}
+          icon={<Truck size={21} />}
+          color="green"
+        />
+
+        <SummaryCard
+          title="Active Delivery Partners"
+          value={activePartnerCount}
+          icon={<Users size={21} />}
+          color="purple"
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="font-bold text-slate-900">
+                Order Directory
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                View and manage customer orders.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="order-filter"
+                className="text-sm font-medium text-slate-600"
+              >
+                Filter
+              </label>
+
+              <select
+                id="order-filter"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+              >
+                <option value="ALL">All Orders</option>
+                {statuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="order-filter"
-            className="text-sm font-medium text-slate-600"
-          >
-            Filter:
-          </label>
-
-          <select
-            id="order-filter"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-green-600"
-          >
-            <option value="ALL">All Orders</option>
-
-            {statuses.map((status) => (
-              <option key={status} value={status}>
-                {status.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-white p-2.5 text-emerald-700">
+              <CreditCard size={21} />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-emerald-800">
+                Paid Order Revenue
+              </p>
+              <p className="mt-1 text-xl font-bold text-emerald-900">
+                {formatMoney(totalRevenue)}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-emerald-700">
+            Total of orders currently marked as paid.
+          </p>
         </div>
       </div>
 
       {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+        <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          <CheckCircle2 size={18} />
           {message}
         </div>
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -248,8 +338,9 @@ const AdminOrders = () => {
           Loading orders...
         </div>
       ) : orders.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-          <h2 className="text-lg font-semibold text-slate-800">
+        <div className="rounded-xl border border-slate-200 bg-white p-14 text-center">
+          <Package size={40} className="mx-auto text-slate-300" />
+          <h2 className="mt-4 text-lg font-semibold text-slate-800">
             No orders found
           </h2>
           <p className="mt-2 text-sm text-slate-500">
@@ -264,17 +355,28 @@ const AdminOrders = () => {
               order.status === "DELIVERED" &&
               order.paymentStatus === "PENDING";
 
+            const assignedPartner = partners.find(
+              (partner) =>
+                partner.userid === order.deliveryPartnerId
+            );
+
+            const isAssignmentDisabled =
+              assigningOrder === order.orderId ||
+              order.status === "DELIVERED" ||
+              order.status === "CANCELLED";
+
             return (
-              <div
+              <article
                 key={order.orderId}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
               >
                 <div className="flex flex-col justify-between gap-4 border-b border-slate-200 bg-slate-50 p-5 md:flex-row md:items-center">
                   <div>
-                    <p className="text-sm text-slate-500">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <Package size={14} />
                       Order Number
-                    </p>
-                    <h2 className="mt-1 font-bold text-slate-900">
+                    </div>
+                    <h2 className="mt-1 text-lg font-bold text-slate-900">
                       {order.orderNumber}
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
@@ -284,7 +386,7 @@ const AdminOrders = () => {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                         statusColors[order.status] ||
                         "bg-slate-100 text-slate-700"
                       }`}
@@ -293,7 +395,7 @@ const AdminOrders = () => {
                     </span>
 
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                         order.paymentStatus === "PAID"
                           ? "bg-green-100 text-green-700"
                           : "bg-amber-100 text-amber-700"
@@ -305,51 +407,61 @@ const AdminOrders = () => {
                 </div>
 
                 <div className="grid gap-6 p-5 lg:grid-cols-2">
-                  <div>
-                    <h3 className="mb-3 font-semibold text-slate-800">
-                      Customer Details
-                    </h3>
+                  <div className="space-y-5">
+                    <section>
+                      <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800">
+                        <User size={17} className="text-emerald-700" />
+                        Customer Details
+                      </h3>
 
-                    <p className="font-medium text-slate-900">
-                      {order.customerName || "Customer"}
-                    </p>
+                      <div className="rounded-xl bg-slate-50 p-4">
+                        <p className="font-semibold text-slate-900">
+                          {order.customerName || "Customer"}
+                        </p>
 
-                    <p className="mt-1 text-sm text-slate-500">
-                      {order.customerEmail}
-                    </p>
+                        <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                          <Mail size={14} />
+                          {order.customerEmail || "Email not available"}
+                        </p>
 
-                    <p className="text-sm text-slate-500">
-                      {order.customerPhone || "Phone not available"}
-                    </p>
+                        <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+                          <Phone size={14} />
+                          {order.customerPhone || "Phone not available"}
+                        </p>
+                      </div>
+                    </section>
 
-                    <h3 className="mb-2 mt-5 font-semibold text-slate-800">
-                      Delivery Address
-                    </h3>
+                    <section>
+                      <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800">
+                        <MapPin size={17} className="text-emerald-700" />
+                        Delivery Address
+                      </h3>
 
-                    <p className="text-sm text-slate-600">
-                      {order.deliveryAddress}
-                    </p>
+                      <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600">
+                        {order.deliveryAddress || "Address not available"}
+                      </div>
+                    </section>
                   </div>
 
-                  <div>
-                    <h3 className="mb-3 font-semibold text-slate-800">
+                  <section>
+                    <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-800">
+                      <ShoppingBag size={17} className="text-emerald-700" />
                       Ordered Products
                     </h3>
 
-                    <div className="space-y-3">
+                    <div className="space-y-3 rounded-xl bg-slate-50 p-4">
                       {(order.items || []).map((item) => (
                         <div
                           key={item.itemId}
-                          className="flex justify-between gap-3 border-b border-slate-100 pb-3"
+                          className="flex justify-between gap-3 border-b border-slate-200 pb-3 last:border-0 last:pb-0"
                         >
                           <div>
                             <p className="font-medium text-slate-800">
                               {item.productName}
                             </p>
 
-                            <p className="text-sm text-slate-500">
-                              {item.quantity} ×{" "}
-                              {formatMoney(item.unitPrice)}
+                            <p className="mt-1 text-sm text-slate-500">
+                              {item.quantity} × {formatMoney(item.unitPrice)}
                               {item.unit ? ` / ${item.unit}` : ""}
                             </p>
                           </div>
@@ -359,27 +471,26 @@ const AdminOrders = () => {
                           </p>
                         </div>
                       ))}
+
+                      <div className="flex justify-between border-t border-slate-200 pt-3">
+                        <span className="font-semibold text-slate-700">
+                          Order Total
+                        </span>
+                        <span className="text-lg font-bold text-emerald-700">
+                          {formatMoney(order.totalAmount)}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-500">
+                        Payment Method: {order.paymentMethod}
+                      </p>
                     </div>
-
-                    <div className="mt-4 flex justify-between">
-                      <span className="font-semibold text-slate-700">
-                        Order Total
-                      </span>
-
-                      <span className="text-lg font-bold text-green-700">
-                        {formatMoney(order.totalAmount)}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 text-sm text-slate-500">
-                      Payment Method: {order.paymentMethod}
-                    </p>
-                  </div>
+                  </section>
                 </div>
 
-                <div className="grid gap-4 border-t border-slate-200 bg-slate-50 p-5 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-slate-700">
+                <div className="grid gap-5 border-t border-slate-200 bg-slate-50 p-5 lg:grid-cols-2">
+                  <section className="rounded-xl border border-slate-200 bg-white p-4">
+                    <label className="mb-3 block text-sm font-semibold text-slate-800">
                       Update Order Status
                     </label>
 
@@ -394,7 +505,7 @@ const AdminOrders = () => {
                             [order.orderId]: e.target.value,
                           }))
                         }
-                        className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm"
                       >
                         {statuses.map((status) => (
                           <option key={status} value={status}>
@@ -404,39 +515,89 @@ const AdminOrders = () => {
                       </select>
 
                       <button
+                        type="button"
                         onClick={() => handleStatusUpdate(order)}
                         disabled={
                           updatingOrder === order.orderId ||
                           draftStatuses[order.orderId] === order.status
                         }
-                        className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {updatingOrder === order.orderId
                           ? "Saving..."
                           : "Update"}
                       </button>
                     </div>
-                  </div>
+                  </section>
 
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-slate-700">
-                      Assign Delivery Partner
+                  <section className="rounded-xl border border-emerald-200 bg-white p-4">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                        <Truck size={17} className="text-emerald-700" />
+                        Delivery Partner
+                      </label>
+
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        {partners.length} active
+                      </span>
+                    </div>
+
+                    {order.deliveryPartnerName ? (
+                      <div className="mb-3 rounded-lg bg-emerald-50 p-3">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2
+                            size={17}
+                            className="text-emerald-700"
+                          />
+                          <p className="text-sm font-semibold text-emerald-800">
+                            Partner Assigned
+                          </p>
+                        </div>
+
+                        <p className="mt-2 font-semibold text-slate-900">
+                          {order.deliveryPartnerName}
+                        </p>
+
+                        {assignedPartner?.email && (
+                          <p className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+                            <Mail size={13} />
+                            {assignedPartner.email}
+                          </p>
+                        )}
+
+                        {assignedPartner?.phone && (
+                          <p className="mt-1 flex items-center gap-2 text-xs text-slate-600">
+                            <Phone size={13} />
+                            {assignedPartner.phone}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                        No delivery partner assigned yet.
+                      </div>
+                    )}
+
+                    <label
+                      htmlFor={`partner-${order.orderId}`}
+                      className="mb-2 block text-xs font-medium text-slate-600"
+                    >
+                      {order.deliveryPartnerId
+                        ? "Change assigned partner"
+                        : "Select an active delivery partner"}
                     </label>
 
                     <select
+                      id={`partner-${order.orderId}`}
                       value={order.deliveryPartnerId ?? ""}
-                      disabled={
-                        assigningOrder === order.orderId ||
-                        order.status === "DELIVERED" ||
-                        order.status === "CANCELLED"
-                      }
+                      disabled={isAssignmentDisabled}
                       onChange={(e) =>
                         handleAssignPartner(
                           order.orderId,
                           Number(e.target.value)
                         )
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm disabled:cursor-not-allowed disabled:bg-slate-100"
                     >
                       <option value="">
                         Select Delivery Partner
@@ -447,32 +608,39 @@ const AdminOrders = () => {
                           key={partner.userid}
                           value={partner.userid}
                         >
-                          {partner.fullname} ({partner.email})
+                          {partner.fullname} — {partner.phone || partner.email}
                         </option>
                       ))}
                     </select>
 
-                    {order.deliveryPartnerName && (
-                      <p className="mt-2 text-xs text-slate-500">
-                        Assigned to: {order.deliveryPartnerName}
+                    {partners.length === 0 && (
+                      <p className="mt-2 text-xs text-amber-700">
+                        No active delivery partners available. Add or activate
+                        a partner from Delivery Partners management.
                       </p>
                     )}
 
                     {assigningOrder === order.orderId && (
-                      <p className="mt-1 text-xs text-slate-500">
-                        Assigning partner...
+                      <p className="mt-2 text-xs text-emerald-700">
+                        Assigning delivery partner...
                       </p>
                     )}
-                  </div>
+
+                    {(order.status === "DELIVERED" ||
+                      order.status === "CANCELLED") && (
+                      <p className="mt-2 text-xs text-slate-500">
+                        Partner assignment is disabled for this order.
+                      </p>
+                    )}
+                  </section>
 
                   {canMarkCodPaid && (
-                    <div className="md:col-span-2">
-                      <div className="flex flex-col justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-4 sm:flex-row sm:items-center">
+                    <div className="lg:col-span-2">
+                      <div className="flex flex-col justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4 sm:flex-row sm:items-center">
                         <div>
                           <p className="font-semibold text-slate-800">
                             Cash on Delivery Payment
                           </p>
-
                           <p className="mt-1 text-sm text-slate-600">
                             Confirm that the customer has paid{" "}
                             {formatMoney(order.totalAmount)} in cash.
@@ -480,6 +648,7 @@ const AdminOrders = () => {
                         </div>
 
                         <button
+                          type="button"
                           onClick={() => handleCodPayment(order)}
                           disabled={payingOrder === order.orderId}
                           className="rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
@@ -492,11 +661,46 @@ const AdminOrders = () => {
                     </div>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
+    </div>
+  );
+};
+
+interface SummaryCardProps {
+  title: string;
+  value: number;
+  icon: React.ReactNode;
+  color: "blue" | "green" | "orange" | "purple";
+}
+
+const SummaryCard = ({
+  title,
+  value,
+  icon,
+  color,
+}: SummaryCardProps) => {
+  const colors = {
+    blue: "bg-blue-50 text-blue-600",
+    green: "bg-emerald-50 text-emerald-600",
+    orange: "bg-orange-50 text-orange-600",
+    purple: "bg-purple-50 text-purple-600",
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-slate-500">{title}</p>
+        <div className={`rounded-lg p-2.5 ${colors[color]}`}>
+          {icon}
+        </div>
+      </div>
+      <p className="mt-4 text-3xl font-bold text-slate-900">
+        {value}
+      </p>
     </div>
   );
 };

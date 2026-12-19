@@ -16,10 +16,10 @@ export interface InventoryProduct {
 
 export interface InventoryAdjustment {
   id: number;
-  productId: number | null;
+  productId: number;
   productName: string;
-  productSku: string | null;
-  adjustmentType: string;
+  productSku: string;
+  adjustmentType: "ADD" | "REMOVE";
   quantity: number;
   previousStock: number;
   newStock: number;
@@ -32,6 +32,16 @@ export interface InventoryAdjustmentRequest {
   adjustmentType: "ADD" | "REMOVE";
   quantity: number;
   reason: string;
+}
+
+export interface InventoryAdjustmentResult {
+  message: string;
+  productId: number;
+  productName: string;
+  adjustmentType: "ADD" | "REMOVE";
+  quantity: number;
+  previousStock: number;
+  newStock: number;
 }
 
 export const getInventory = async (): Promise<InventoryProduct[]> => {
@@ -54,8 +64,8 @@ export const getInventoryAdjustments = async (
 
 export const adjustInventory = async (
   request: InventoryAdjustmentRequest
-) => {
-  const response = await api.post(
+): Promise<InventoryAdjustmentResult> => {
+  const response = await api.post<InventoryAdjustmentResult>(
     "/admin/inventory/adjustments",
     request
   );

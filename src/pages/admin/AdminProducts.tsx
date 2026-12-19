@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+
 import {
   createAdminProduct,
   deleteAdminProduct,
@@ -9,6 +17,26 @@ import {
   type AdminProduct,
   type AdminProductRequest,
 } from "../../services/adminService";
+
+import {
+  Plus,
+  Search,
+  RefreshCw,
+  Package,
+  PackageCheck,
+  AlertTriangle,
+  X,
+  Pencil,
+  Trash2,
+  Power,
+  Image as ImageIcon,
+  ShoppingBag,
+  Filter,
+  IndianRupee,
+  Tag,
+  Boxes,
+  CheckCircle2,
+} from "lucide-react";
 
 const emptyForm = {
   categoryId: "",
@@ -27,7 +55,7 @@ const emptyForm = {
 
 type ProductForm = typeof emptyForm;
 
-const getErrorMessage = (error: unknown) => {
+const getErrorMessage = (error: unknown): string => {
   const err = error as {
     response?: {
       data?: {
@@ -46,23 +74,38 @@ const getErrorMessage = (error: unknown) => {
   );
 };
 
+const formatPrice = (amount: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0);
+
 const AdminProducts = () => {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionId, setActionId] = useState<number | null>(null);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [stockFilter, setStockFilter] = useState("ALL");
 
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] =
     useState<AdminProduct | null>(null);
 
   const [form, setForm] = useState<ProductForm>(emptyForm);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  // --------------------------------------------------
+  // LOAD PRODUCTS AND CATEGORIES
+  // --------------------------------------------------
 
   const loadData = useCallback(async () => {
     try {
@@ -87,15 +130,20 @@ const AdminProducts = () => {
     void loadData();
   }, [loadData]);
 
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const searchText = search.trim().toLowerCase();
+  // --------------------------------------------------
+  // FILTER PRODUCTS
+  // --------------------------------------------------
 
+  const filteredProducts = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
+
+    return products.filter((product) => {
       const matchesSearch =
         !searchText ||
         product.name.toLowerCase().includes(searchText) ||
         product.sku.toLowerCase().includes(searchText) ||
-        product.brand?.toLowerCase().includes(searchText);
+        product.brand?.toLowerCase().includes(searchText) ||
+        product.categoryName?.toLowerCase().includes(searchText);
 
       const matchesCategory =
         categoryFilter === "ALL" ||
@@ -106,17 +154,49 @@ const AdminProducts = () => {
         (statusFilter === "ACTIVE" && product.isActive) ||
         (statusFilter === "INACTIVE" && !product.isActive);
 
-      return matchesSearch && matchesCategory && matchesStatus;
+      const matchesStock =
+        stockFilter === "ALL" ||
+        (stockFilter === "LOW" && product.stockQuantity <= 5) ||
+        (stockFilter === "AVAILABLE" && product.stockQuantity > 5) ||
+        (stockFilter === "OUT" && product.stockQuantity === 0);
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesStatus &&
+        matchesStock
+      );
     });
-  }, [products, search, categoryFilter, statusFilter]);
+  }, [
+    products,
+    search,
+    categoryFilter,
+    statusFilter,
+    stockFilter,
+  ]);
+
+  // --------------------------------------------------
+  // DASHBOARD COUNTS
+  // --------------------------------------------------
 
   const activeCount = products.filter(
     (product) => product.isActive
   ).length;
 
+  const inactiveCount = products.length - activeCount;
+
   const lowStockCount = products.filter(
-    (product) => product.stockQuantity <= 5
+    (product) =>
+      product.stockQuantity > 0 && product.stockQuantity <= 5
   ).length;
+
+  const outOfStockCount = products.filter(
+    (product) => product.stockQuantity === 0
+  ).length;
+
+  // --------------------------------------------------
+  // FORM HANDLERS
+  // --------------------------------------------------
 
   const openCreateForm = () => {
     setEditingProduct(null);
@@ -162,7 +242,7 @@ const AdminProducts = () => {
   };
 
   const handleInputChange = (
-    event: React.ChangeEvent<
+    event: ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >
   ) => {
@@ -174,15 +254,28 @@ const AdminProducts = () => {
     }));
   };
 
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  // --------------------------------------------------
+  // IMAGE URL PREVIEW
+  // --------------------------------------------------
+
+  const imagePreviewUrls = form.imageUrls
+    .split(/\r?\n|,/)
+    .map((url) => url.trim())
+    .filter((url) => /^https?:\/\/.+/i.test(url))
+    .slice(0, 5);
+
+  // --------------------------------------------------
+  // SAVE PRODUCT
+  // --------------------------------------------------
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
     const price = Number(form.price);
+
     const discountPrice =
       form.discountPrice.trim() === ""
         ? null
@@ -211,10 +304,7 @@ const AdminProducts = () => {
       return;
     }
 
-    if (
-      !Number.isInteger(stockQuantity) ||
-      stockQuantity < 0
-    ) {
+    if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
       setError("Stock quantity must be a non-negative whole number.");
       return;
     }
@@ -223,6 +313,15 @@ const AdminProducts = () => {
       .split(/\r?\n|,/)
       .map((url) => url.trim())
       .filter(Boolean);
+
+    const invalidImageUrl = imageUrls.some(
+      (url) => !/^https?:\/\/.+/i.test(url)
+    );
+
+    if (invalidImageUrl) {
+      setError("Please enter valid HTTP or HTTPS image URLs.");
+      return;
+    }
 
     const request: AdminProductRequest = {
       categoryId,
@@ -262,6 +361,10 @@ const AdminProducts = () => {
     }
   };
 
+  // --------------------------------------------------
+  // DELETE PRODUCT
+  // --------------------------------------------------
+
   const handleDelete = async (product: AdminProduct) => {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${product.name}"?`
@@ -270,6 +373,7 @@ const AdminProducts = () => {
     if (!confirmed) return;
 
     try {
+      setActionId(product.id);
       setError("");
       setSuccess("");
 
@@ -279,8 +383,14 @@ const AdminProducts = () => {
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setActionId(null);
     }
   };
+
+  // --------------------------------------------------
+  // ACTIVATE / DEACTIVATE PRODUCT
+  // --------------------------------------------------
 
   const handleToggleStatus = async (product: AdminProduct) => {
     const action = product.isActive ? "deactivate" : "activate";
@@ -292,6 +402,7 @@ const AdminProducts = () => {
     if (!confirmed) return;
 
     try {
+      setActionId(product.id);
       setError("");
       setSuccess("");
 
@@ -310,180 +421,337 @@ const AdminProducts = () => {
         imageUrls: product.imageUrls || [],
       });
 
-      setSuccess(
-        `${product.name} ${action}d successfully.`
-      );
-
+      setSuccess(`${product.name} ${action}d successfully.`);
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setActionId(null);
     }
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Page heading */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  // --------------------------------------------------
+  // SUMMARY CARD
+  // --------------------------------------------------
+
+  const SummaryCard = ({
+    title,
+    value,
+    subtitle,
+    icon: Icon,
+    iconClass,
+  }: {
+    title: string;
+    value: number;
+    subtitle: string;
+    icon: typeof Package;
+    iconClass: string;
+  }) => (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">
-            Manage Products
+          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {value}
+          </p>
+          <p className="mt-2 text-xs text-slate-500">{subtitle}</p>
+        </div>
+
+        <div className={`rounded-xl p-3 ${iconClass}`}>
+          <Icon size={22} />
+        </div>
+      </div>
+    </div>
+  );
+
+  // --------------------------------------------------
+  // MAIN UI
+  // --------------------------------------------------
+
+  return (
+    <div className="min-h-full space-y-7 pb-10">
+      {/* PAGE HEADER */}
+
+      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+            <ShoppingBag size={16} />
+            Store Management
+          </div>
+
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+            Product Inventory
           </h1>
-          <p className="mt-2 text-slate-500">
-            Add products, update prices and manage inventory.
+
+          <p className="mt-2 text-sm text-slate-500">
+            Manage your products, pricing, categories and stock levels.
           </p>
         </div>
 
         <button
           type="button"
           onClick={openCreateForm}
-          className="rounded-lg bg-emerald-600 px-5 py-3 font-semibold text-white hover:bg-emerald-700"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md"
         >
-          + Add Product
+          <Plus size={19} />
+          Add New Product
         </button>
       </div>
 
-      {/* Notifications */}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
+      {/* NOTIFICATIONS */}
+
+      {error && !showForm && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertTriangle size={19} className="mt-0.5 shrink-0" />
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="ml-auto"
+            aria-label="Dismiss error"
+          >
+            <X size={17} />
+          </button>
         </div>
       )}
 
       {success && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-          {success}
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+          <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+          <p>{success}</p>
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            className="ml-auto"
+            aria-label="Dismiss success"
+          >
+            <X size={17} />
+          </button>
         </div>
       )}
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">Total Products</p>
-          <p className="mt-2 text-3xl font-bold text-slate-900">
-            {products.length}
-          </p>
-        </div>
+      {/* SUMMARY CARDS */}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">Active Products</p>
-          <p className="mt-2 text-3xl font-bold text-emerald-600">
-            {activeCount}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">
-            Low Stock (5 or fewer)
-          </p>
-          <p className="mt-2 text-3xl font-bold text-amber-600">
-            {lowStockCount}
-          </p>
-        </div>
-      </div>
-
-      {/* Search and filters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 md:flex-row">
-        <input
-          type="text"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by product name, SKU or brand..."
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500"
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          title="Total Products"
+          value={products.length}
+          subtitle="Products in your inventory"
+          icon={Package}
+          iconClass="bg-blue-50 text-blue-600"
         />
 
-        <select
-          value={categoryFilter}
-          onChange={(event) => setCategoryFilter(event.target.value)}
-          className="rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500"
-        >
-          <option value="ALL">All Categories</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
+        <SummaryCard
+          title="Active Products"
+          value={activeCount}
+          subtitle={`${inactiveCount} inactive products`}
+          icon={PackageCheck}
+          iconClass="bg-emerald-50 text-emerald-600"
+        />
 
-        <select
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          className="rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500"
-        >
-          <option value="ALL">All Status</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
-        </select>
+        <SummaryCard
+          title="Low Stock"
+          value={lowStockCount}
+          subtitle="5 or fewer units remaining"
+          icon={AlertTriangle}
+          iconClass="bg-amber-50 text-amber-600"
+        />
 
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="rounded-lg border border-slate-300 px-4 py-3 font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Refresh
-        </button>
+        <SummaryCard
+          title="Out of Stock"
+          value={outOfStockCount}
+          subtitle="Products requiring restocking"
+          icon={Boxes}
+          iconClass="bg-red-50 text-red-600"
+        />
       </div>
 
-      {/* Product table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="font-semibold text-slate-900">
-            Product Inventory
-          </h2>
-          <span className="text-sm text-slate-500">
+      {/* INVENTORY SECTION */}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* SECTION HEADER */}
+
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              All Products
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              View and manage your complete product catalogue.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={loading ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
+        </div>
+
+        {/* SEARCH AND FILTERS */}
+
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 p-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="relative sm:col-span-2 xl:col-span-1">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search products, SKU, brand..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+
+          <select
+            value={categoryFilter}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">All Categories</option>
+
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+
+          <select
+            value={stockFilter}
+            onChange={(event) => setStockFilter(event.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">All Stock Levels</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="LOW">Low Stock</option>
+            <option value="OUT">Out of Stock</option>
+          </select>
+        </div>
+
+        {/* TABLE HEADER */}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Filter size={16} className="text-slate-400" />
+            <span className="text-sm font-semibold text-slate-700">
+              Inventory List
+            </span>
+          </div>
+
+          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
             {filteredProducts.length} products
           </span>
         </div>
 
+        {/* PRODUCT TABLE */}
+
         {loading ? (
-          <div className="p-10 text-center text-slate-500">
-            Loading products...
+          <div className="space-y-4 p-8">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-16 animate-pulse rounded-xl bg-slate-100"
+              />
+            ))}
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="p-10 text-center text-slate-500">
-            No products found.
+          <div className="px-6 py-16 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+              <PackageSearchIcon />
+            </div>
+
+            <h3 className="mt-5 text-lg font-bold text-slate-800">
+              No products found
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Try changing your search or filter options.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setCategoryFilter("ALL");
+                setStatusFilter("ALL");
+                setStockFilter("ALL");
+              }}
+              className="mt-5 text-sm font-semibold text-emerald-700 hover:underline"
+            >
+              Clear all filters
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left">
-              <thead className="bg-slate-50 text-sm text-slate-500">
+            <table className="w-full min-w-[1050px] text-left">
+              <thead className="border-y border-slate-100 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-5 py-4 font-medium">Product</th>
-                  <th className="px-5 py-4 font-medium">Category</th>
-                  <th className="px-5 py-4 font-medium">Price</th>
-                  <th className="px-5 py-4 font-medium">Stock</th>
-                  <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 text-right font-medium">
-                    Actions
-                  </th>
+                  <th className="px-5 py-4">Product</th>
+                  <th className="px-5 py-4">Category</th>
+                  <th className="px-5 py-4">Price</th>
+                  <th className="px-5 py-4">Stock</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4 text-right">Actions</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-100">
                 {filteredProducts.map((product) => (
-                  <tr key={product.id} className="hover:bg-slate-50">
+                  <tr
+                    key={product.id}
+                    className="transition hover:bg-slate-50/70"
+                  >
+                    {/* PRODUCT */}
+
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         {product.imageUrls?.[0] ? (
                           <img
                             src={product.imageUrls[0]}
                             alt={product.name}
-                            className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                            className="h-14 w-14 rounded-xl border border-slate-200 bg-white object-cover"
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none";
+                            }}
                           />
                         ) : (
-                          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-xl">
-                            🛒
+                          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <ImageIcon size={23} />
                           </div>
                         )}
 
-                        <div>
-                          <p className="font-semibold text-slate-900">
+                        <div className="min-w-0">
+                          <p className="max-w-[230px] truncate text-sm font-bold text-slate-900">
                             {product.name}
                           </p>
-                          <p className="text-xs text-slate-500">
+
+                          <p className="mt-1 text-xs text-slate-500">
                             SKU: {product.sku}
                           </p>
+
                           {product.brand && (
-                            <p className="text-xs text-slate-400">
+                            <p className="mt-1 text-xs text-slate-400">
                               {product.brand}
                             </p>
                           )}
@@ -491,69 +759,114 @@ const AdminProducts = () => {
                       </div>
                     </td>
 
-                    <td className="px-5 py-4 text-sm text-slate-600">
-                      {product.categoryName}
-                    </td>
+                    {/* CATEGORY */}
 
                     <td className="px-5 py-4">
-                      <p className="font-semibold text-slate-900">
-                        ₹{product.finalPrice.toFixed(2)}
+                      <span className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">
+                        <Tag size={13} />
+                        {product.categoryName}
+                      </span>
+                    </td>
+
+                    {/* PRICE */}
+
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-bold text-slate-900">
+                        {formatPrice(product.finalPrice)}
                       </p>
+
                       {product.discountPrice != null && (
-                        <p className="text-xs text-slate-400 line-through">
-                          ₹{product.price.toFixed(2)}
+                        <p className="mt-1 text-xs text-slate-400 line-through">
+                          {formatPrice(product.price)}
                         </p>
                       )}
                     </td>
 
+                    {/* STOCK */}
+
                     <td className="px-5 py-4">
-                      <span
-                        className={
-                          product.stockQuantity <= 5
-                            ? "font-semibold text-red-600"
-                            : "text-slate-700"
-                        }
-                      >
-                        {product.stockQuantity} {product.unit}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <span
+                          className={`text-sm font-bold ${
+                            product.stockQuantity === 0
+                              ? "text-red-600"
+                              : product.stockQuantity <= 5
+                                ? "text-amber-600"
+                                : "text-emerald-700"
+                          }`}
+                        >
+                          {product.stockQuantity} {product.unit}
+                        </span>
+
+                        <span className="text-xs text-slate-400">
+                          {product.stockQuantity === 0
+                            ? "Out of stock"
+                            : product.stockQuantity <= 5
+                              ? "Low stock"
+                              : "In stock"}
+                        </span>
+                      </div>
                     </td>
+
+                    {/* STATUS */}
 
                     <td className="px-5 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ${
                           product.isActive
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-500"
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            product.isActive
+                              ? "bg-emerald-500"
+                              : "bg-slate-400"
+                          }`}
+                        />
                         {product.isActive ? "ACTIVE" : "INACTIVE"}
                       </span>
                     </td>
+
+                    {/* ACTIONS */}
 
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => openEditForm(product)}
-                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                          disabled={actionId === product.id}
+                          title="Edit product"
+                          className="rounded-lg border border-slate-200 p-2.5 text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
                         >
-                          Edit
+                          <Pencil size={16} />
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => void handleToggleStatus(product)}
-                          className="rounded-lg border border-amber-300 px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50"
+                          onClick={() =>
+                            void handleToggleStatus(product)
+                          }
+                          disabled={actionId === product.id}
+                          title={
+                            product.isActive
+                              ? "Deactivate product"
+                              : "Activate product"
+                          }
+                          className="rounded-lg border border-slate-200 p-2.5 text-amber-600 transition hover:border-amber-200 hover:bg-amber-50 disabled:opacity-50"
                         >
-                          {product.isActive ? "Disable" : "Enable"}
+                          <Power size={16} />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => void handleDelete(product)}
-                          className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                          disabled={actionId === product.id}
+                          title="Delete product"
+                          className="rounded-lg border border-slate-200 p-2.5 text-red-600 transition hover:border-red-200 hover:bg-red-50 disabled:opacity-50"
                         >
-                          Delete
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     </td>
@@ -563,19 +876,41 @@ const AdminProducts = () => {
             </table>
           </div>
         )}
-      </div>
 
-      {/* Add/Edit product modal */}
+        {/* TABLE FOOTER */}
+
+        {!loading && filteredProducts.length > 0 && (
+          <div className="border-t border-slate-100 px-5 py-4 text-xs text-slate-500">
+            Showing {filteredProducts.length} of {products.length} products
+          </div>
+        )}
+      </section>
+
+      {/* ADD / EDIT PRODUCT MODAL */}
+
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
-          <div className="my-6 w-full max-w-3xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeForm();
+          }}
+        >
+          <div className="my-4 w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            {/* MODAL HEADER */}
+
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-5 sm:px-7">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                  <Package size={15} />
+                  Product Management
+                </div>
+
+                <h2 className="mt-2 text-xl font-bold text-slate-900">
                   {editingProduct ? "Edit Product" : "Add New Product"}
                 </h2>
+
                 <p className="mt-1 text-sm text-slate-500">
-                  Enter the product information below.
+                  Enter product details and manage its inventory.
                 </p>
               </div>
 
@@ -583,237 +918,323 @@ const AdminProducts = () => {
                 type="button"
                 onClick={closeForm}
                 disabled={saving}
-                className="rounded-lg px-3 py-2 text-xl text-slate-500 hover:bg-slate-100"
+                className="rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Close form"
               >
-                ×
+                <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5 p-6">
+            {/* FORM */}
+
+            <form onSubmit={handleSubmit} className="space-y-7 p-5 sm:p-7">
               {error && (
-                <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" />
                   {error}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Product Name *
-                  </label>
-                  <input
-                    name="name"
-                    value={form.name}
-                    onChange={handleInputChange}
-                    required
-                    maxLength={200}
-                    placeholder="Example: Fresh Milk"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
+              {/* BASIC INFORMATION */}
+
+              <div>
+                <div className="mb-4 flex items-center gap-2">
+                  <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+                    <ShoppingBag size={17} />
+                  </div>
+
+                  <h3 className="font-bold text-slate-900">
+                    Basic Information
+                  </h3>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    SKU *
-                  </label>
-                  <input
-                    name="sku"
-                    value={form.sku}
-                    onChange={handleInputChange}
-                    required
-                    maxLength={100}
-                    placeholder="Example: MILK-001"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <FormField label="Product Name *">
+                    <input
+                      name="name"
+                      value={form.name}
+                      onChange={handleInputChange}
+                      required
+                      maxLength={200}
+                      placeholder="Example: Fresh Milk"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="SKU *">
+                    <input
+                      name="sku"
+                      value={form.sku}
+                      onChange={handleInputChange}
+                      required
+                      maxLength={100}
+                      placeholder="Example: MILK-001"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Category *">
+                    <select
+                      name="categoryId"
+                      value={form.categoryId}
+                      onChange={handleInputChange}
+                      required
+                      className={inputClass}
+                    >
+                      <option value="">Select Category</option>
+
+                      {categories
+                        .filter(
+                          (category) => category.isActive !== false
+                        )
+                        .map((category) => (
+                          <option
+                            key={category.id}
+                            value={category.id}
+                          >
+                            {category.name}
+                          </option>
+                        ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="Brand">
+                    <input
+                      name="brand"
+                      value={form.brand}
+                      onChange={handleInputChange}
+                      maxLength={120}
+                      placeholder="Brand name"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Slug">
+                    <input
+                      name="slug"
+                      value={form.slug}
+                      onChange={handleInputChange}
+                      maxLength={220}
+                      placeholder="Leave blank to generate from product name"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Unit *">
+                    <select
+                      name="unit"
+                      value={form.unit}
+                      onChange={handleInputChange}
+                      required
+                      className={inputClass}
+                    >
+                      <option value="kg">Kilogram (kg)</option>
+                      <option value="g">Gram (g)</option>
+                      <option value="litre">Litre</option>
+                      <option value="ml">Millilitre (ml)</option>
+                      <option value="piece">Piece</option>
+                      <option value="pack">Pack</option>
+                      <option value="dozen">Dozen</option>
+                      <option value="box">Box</option>
+                      <option value="bottle">Bottle</option>
+                    </select>
+                  </FormField>
+
+                  <div className="md:col-span-2">
+                    <FormField label="Product Description">
+                      <textarea
+                        name="description"
+                        value={form.description}
+                        onChange={handleInputChange}
+                        rows={4}
+                        placeholder="Describe the product, its quality and key details..."
+                        className={inputClass}
+                      />
+                    </FormField>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100" />
+
+              {/* PRICE AND STOCK */}
+
+              <div>
+                <div className="mb-4 flex items-center gap-2">
+                  <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
+                    <IndianRupee size={17} />
+                  </div>
+
+                  <h3 className="font-bold text-slate-900">
+                    Pricing and Inventory
+                  </h3>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Category *
-                  </label>
-                  <select
-                    name="categoryId"
-                    value={form.categoryId}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  >
-                    <option value="">Select Category</option>
-                    {categories
-                      .filter((category) => category.isActive !== false)
-                      .map((category) => (
-                        <option
-                          key={category.id}
-                          value={category.id}
-                        >
-                          {category.name}
-                        </option>
-                      ))}
-                  </select>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <FormField label="Regular Price (₹) *">
+                    <input
+                      name="price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={form.price}
+                      onChange={handleInputChange}
+                      required
+                      placeholder="100.00"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Discount Price (₹)">
+                    <input
+                      name="discountPrice"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={form.discountPrice}
+                      onChange={handleInputChange}
+                      placeholder="Optional"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Stock Quantity *">
+                    <input
+                      name="stockQuantity"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.stockQuantity}
+                      onChange={handleInputChange}
+                      required
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <div className="flex items-end">
+                    <div className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="text-xs font-medium text-slate-500">
+                        Customer selling price
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-emerald-700">
+                        {form.price &&
+                        Number.isFinite(Number(form.price))
+                          ? formatPrice(
+                              form.discountPrice.trim() &&
+                                Number(form.discountPrice) > 0
+                                ? Number(form.discountPrice)
+                                : Number(form.price)
+                            )
+                          : "₹0.00"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100" />
+
+              {/* PRODUCT IMAGES */}
+
+              <div>
+                <div className="mb-4 flex items-center gap-2">
+                  <div className="rounded-lg bg-purple-50 p-2 text-purple-700">
+                    <ImageIcon size={17} />
+                  </div>
+
+                  <h3 className="font-bold text-slate-900">
+                    Product Images
+                  </h3>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Brand
-                  </label>
-                  <input
-                    name="brand"
-                    value={form.brand}
-                    onChange={handleInputChange}
-                    maxLength={120}
-                    placeholder="Brand name"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Regular Price (₹) *
-                  </label>
-                  <input
-                    name="price"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={form.price}
-                    onChange={handleInputChange}
-                    required
-                    placeholder="100.00"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Discount Price (₹)
-                  </label>
-                  <input
-                    name="discountPrice"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.discountPrice}
-                    onChange={handleInputChange}
-                    placeholder="Optional"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Stock Quantity *
-                  </label>
-                  <input
-                    name="stockQuantity"
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={form.stockQuantity}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Unit *
-                  </label>
-                  <select
-                    name="unit"
-                    value={form.unit}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  >
-                    <option value="kg">kg</option>
-                    <option value="g">g</option>
-                    <option value="litre">litre</option>
-                    <option value="ml">ml</option>
-                    <option value="piece">piece</option>
-                    <option value="pack">pack</option>
-                    <option value="dozen">dozen</option>
-                    <option value="box">box</option>
-                    <option value="bottle">bottle</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Slug
-                  </label>
-                  <input
-                    name="slug"
-                    value={form.slug}
-                    onChange={handleInputChange}
-                    maxLength={220}
-                    placeholder="Leave blank to generate from product name"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Description
-                  </label>
-                  <textarea
-                    name="description"
-                    value={form.description}
-                    onChange={handleInputChange}
-                    rows={3}
-                    placeholder="Enter product description..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Product Image URLs
-                  </label>
+                <FormField label="Product Image URLs">
                   <textarea
                     name="imageUrls"
                     value={form.imageUrls}
                     onChange={handleInputChange}
-                    rows={3}
-                    placeholder={"Enter one image URL per line"}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-500"
+                    rows={4}
+                    placeholder={
+                      "https://example.com/product-image-1.jpg\nhttps://example.com/product-image-2.jpg"
+                    }
+                    className={inputClass}
                   />
-                  <p className="mt-1 text-xs text-slate-500">
-                    Add direct image URLs. Enter multiple URLs on separate lines.
-                  </p>
-                </div>
 
-                <div className="md:col-span-2">
-                  <label className="flex items-center gap-3 rounded-lg border border-slate-200 p-4">
-                    <input
-                      type="checkbox"
-                      checked={form.isActive}
-                      onChange={(event) =>
-                        setForm((previous) => ({
-                          ...previous,
-                          isActive: event.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 accent-emerald-600"
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-slate-800">
-                        Active Product
-                      </span>
-                      <span className="block text-xs text-slate-500">
-                        Active products are available for customers to browse.
-                      </span>
-                    </span>
-                  </label>
-                </div>
+                  <p className="mt-2 text-xs leading-5 text-slate-500">
+                    Enter direct image URLs. Add one URL per line. The first
+                    image will be used as the main product image.
+                  </p>
+                </FormField>
+
+                {imagePreviewUrls.length > 0 && (
+                  <div className="mt-4">
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Image Preview
+                    </p>
+
+                    <div className="flex flex-wrap gap-3">
+                      {imagePreviewUrls.map((url, index) => (
+                        <div
+                          key={`${url}-${index}`}
+                          className="relative h-20 w-20 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                        >
+                          <img
+                            src={url}
+                            alt={`Product preview ${index + 1}`}
+                            className="h-full w-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.style.opacity = "0.2";
+                            }}
+                          />
+
+                          {index === 0 && (
+                            <span className="absolute bottom-0 left-0 right-0 bg-emerald-600 py-1 text-center text-[9px] font-bold text-white">
+                              MAIN IMAGE
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-slate-200 pt-5">
+              <div className="border-t border-slate-100" />
+
+              {/* PRODUCT STATUS */}
+
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-emerald-300">
+                <input
+                  type="checkbox"
+                  checked={form.isActive}
+                  onChange={(event) =>
+                    setForm((previous) => ({
+                      ...previous,
+                      isActive: event.target.checked,
+                    }))
+                  }
+                  className="h-5 w-5 accent-emerald-600"
+                />
+
+                <div>
+                  <p className="text-sm font-bold text-slate-800">
+                    Active Product
+                  </p>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Active products can be displayed to customers.
+                  </p>
+                </div>
+              </label>
+
+              {/* FORM ACTIONS */}
+
+              <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={saving}
-                  className="rounded-lg border border-slate-300 px-5 py-2.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="rounded-xl border border-slate-200 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -821,13 +1242,21 @@ const AdminProducts = () => {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-emerald-600 px-6 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-7 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {saving
-                    ? "Saving..."
-                    : editingProduct
-                      ? "Save Changes"
-                      : "Add Product"}
+                  {saving ? (
+                    <>
+                      <RefreshCw size={17} className="animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={17} />
+                      {editingProduct
+                        ? "Save Changes"
+                        : "Create Product"}
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -837,5 +1266,31 @@ const AdminProducts = () => {
     </div>
   );
 };
+
+// --------------------------------------------------
+// REUSABLE FORM COMPONENTS
+// --------------------------------------------------
+
+const inputClass =
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+
+const FormField = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => (
+  <div>
+    <label className="mb-2 block text-sm font-semibold text-slate-700">
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
+const PackageSearchIcon = () => (
+  <Search size={28} />
+);
 
 export default AdminProducts;
