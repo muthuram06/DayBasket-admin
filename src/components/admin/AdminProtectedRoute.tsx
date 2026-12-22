@@ -14,11 +14,10 @@ const AdminProtectedRoute = () => {
 
   const role = user?.role?.toUpperCase().replace("ROLE_", "");
 
-  if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  if (role !== "ADMIN") {
+  if (
+    !isAuthenticated ||
+    !["ADMIN", "DEMO_ADMIN"].includes(role ?? "")
+  ) {
     return <Navigate to="/admin/login" replace />;
   }
 

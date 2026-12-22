@@ -13,8 +13,6 @@ export const loginUser = async (
     data
   );
 
-  setAuthToken(response.data.token);
-
   return response.data;
 };
 
@@ -25,8 +23,6 @@ export const registerUser = async (
     "/auth/register",
     data
   );
-
-  setAuthToken(response.data.token);
 
   return response.data;
 };

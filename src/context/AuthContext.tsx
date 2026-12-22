@@ -16,6 +16,8 @@ const CHECK_INTERVAL = 10 * 1000;
 
 const LAST_ACTIVITY_KEY = "daybasket_last_activity";
 const OFFLINE_SINCE_KEY = "daybasket_offline_since";
+const TOKEN_KEY = "daybasket_token";
+const USER_KEY = "daybasket_user";
 
 interface AuthContextType {
   user: User | null;
@@ -29,9 +31,15 @@ const AuthContext = createContext<AuthContextType | undefined>(
   undefined
 );
 
+const normalizeRole = (role?: string) =>
+  role?.toUpperCase().replace("ROLE_", "");
+
+const isAllowedAdminRole = (role?: string) =>
+  ["ADMIN", "DEMO_ADMIN"].includes(normalizeRole(role) ?? "");
+
 const clearSessionStorage = () => {
   logoutUser();
-  localStorage.removeItem("daybasket_user");
+  localStorage.removeItem(USER_KEY);
   localStorage.removeItem(LAST_ACTIVITY_KEY);
   localStorage.removeItem(OFFLINE_SINCE_KEY);
 };
@@ -51,10 +59,10 @@ export const AuthProvider = ({
     setUser(null);
   }, []);
 
-  // Restore and validate the existing admin session.
+  // Restore and validate the existing session.
   useEffect(() => {
-    const token = localStorage.getItem("daybasket_token");
-    const savedUser = localStorage.getItem("daybasket_user");
+    const token = localStorage.getItem(TOKEN_KEY);
+    const savedUser = localStorage.getItem(USER_KEY);
     const now = Date.now();
 
     if (!token || !savedUser) {
@@ -66,10 +74,6 @@ export const AuthProvider = ({
     try {
       const parsedUser = JSON.parse(savedUser) as User;
 
-      const role = parsedUser.role
-        ?.toUpperCase()
-        .replace("ROLE_", "");
-
       const lastActivity = Number(
         localStorage.getItem(LAST_ACTIVITY_KEY) || 0
       );
@@ -79,7 +83,7 @@ export const AuthProvider = ({
       );
 
       const sessionExpired =
-        lastActivity > 0 &&
+        !lastActivity ||
         now - lastActivity >= IDLE_TIMEOUT;
 
       const offlineExpired =
@@ -89,29 +93,25 @@ export const AuthProvider = ({
       if (
         !parsedUser.userId ||
         !parsedUser.email ||
-        role !== "ADMIN" ||
+        !isAllowedAdminRole(parsedUser.role) ||
         sessionExpired ||
         offlineExpired
       ) {
         clearSessionStorage();
       } else {
-        if (!lastActivity) {
-          localStorage.setItem(
-            LAST_ACTIVITY_KEY,
-            String(now)
-          );
-        }
-
-        if (navigator.onLine) {
-          localStorage.removeItem(OFFLINE_SINCE_KEY);
-        } else if (!offlineSince) {
+        if (!navigator.onLine && !offlineSince) {
           localStorage.setItem(
             OFFLINE_SINCE_KEY,
             String(now)
           );
         }
 
+        if (navigator.onLine) {
+          localStorage.removeItem(OFFLINE_SINCE_KEY);
+        }
+
         setUser(parsedUser);
+        lastActivityWrite.current = now;
       }
     } catch {
       clearSessionStorage();
@@ -120,7 +120,7 @@ export const AuthProvider = ({
     setLoading(false);
   }, []);
 
-  // Monitor inactivity and internet connectivity.
+  // Monitor inactivity, offline duration and multiple tabs.
   useEffect(() => {
     if (!user) return;
 
@@ -136,8 +136,8 @@ export const AuthProvider = ({
       const now = Date.now();
 
       if (
-        (lastActivity > 0 &&
-          now - lastActivity >= IDLE_TIMEOUT) ||
+        !lastActivity ||
+        now - lastActivity >= IDLE_TIMEOUT ||
         (offlineSince > 0 &&
           now - offlineSince >= IDLE_TIMEOUT)
       ) {
@@ -146,13 +146,29 @@ export const AuthProvider = ({
     };
 
     const handleActivity = () => {
-      if (!localStorage.getItem("daybasket_token")) {
-        return;
-      }
+      if (!localStorage.getItem(TOKEN_KEY)) return;
 
       const now = Date.now();
 
-      // Avoid writing to localStorage excessively.
+      const lastActivity = Number(
+        localStorage.getItem(LAST_ACTIVITY_KEY) || 0
+      );
+
+      const offlineSince = Number(
+        localStorage.getItem(OFFLINE_SINCE_KEY) || 0
+      );
+
+      // Never revive an already expired session.
+      if (
+        !lastActivity ||
+        now - lastActivity >= IDLE_TIMEOUT ||
+        (offlineSince > 0 &&
+          now - offlineSince >= IDLE_TIMEOUT)
+      ) {
+        logout();
+        return;
+      }
+
       if (now - lastActivityWrite.current >= 5000) {
         localStorage.setItem(
           LAST_ACTIVITY_KEY,
@@ -191,10 +207,22 @@ export const AuthProvider = ({
 
     const handleStorage = (event: StorageEvent) => {
       if (
-        event.key === "daybasket_token" &&
-        !event.newValue
+        event.key === TOKEN_KEY ||
+        event.key === USER_KEY
       ) {
-        setUser(null);
+        if (
+          !localStorage.getItem(TOKEN_KEY) ||
+          !localStorage.getItem(USER_KEY)
+        ) {
+          setUser(null);
+        }
+      }
+
+      if (
+        event.key === LAST_ACTIVITY_KEY ||
+        event.key === OFFLINE_SINCE_KEY
+      ) {
+        checkSession();
       }
     };
 
@@ -237,12 +265,9 @@ export const AuthProvider = ({
     };
   }, [user, logout]);
 
+  // Save the authenticated user.
   const login = (data: AuthResponse) => {
-    const role = data.role
-      ?.toUpperCase()
-      .replace("ROLE_", "");
-
-    if (role !== "ADMIN") {
+    if (!isAllowedAdminRole(data.role)) {
       throw new Error("Administrator access required");
     }
 
@@ -253,17 +278,21 @@ export const AuthProvider = ({
       role: data.role,
     };
 
+    const now = Date.now();
+
     localStorage.setItem(
       LAST_ACTIVITY_KEY,
-      String(Date.now())
+      String(now)
     );
 
     localStorage.removeItem(OFFLINE_SINCE_KEY);
 
+    lastActivityWrite.current = now;
+
     setUser(userData);
 
     localStorage.setItem(
-      "daybasket_user",
+      USER_KEY,
       JSON.stringify(userData)
     );
   };
