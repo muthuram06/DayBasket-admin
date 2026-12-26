@@ -401,12 +401,14 @@ export const markCodPaymentAsPaid = async (
 // DELIVERY PARTNER MANAGEMENT
 // =====================================================
 
+const DELIVERY_PARTNER_API = "/admin/delivery/partner-management";
+
 // Get all delivery partners for the management page.
 export const getAdminManagedDeliveryPartners = async (): Promise<
   AdminManagedDeliveryPartner[]
 > => {
   const response = await api.get<AdminManagedDeliveryPartner[]>(
-    "/admin/delivery/partners"
+    DELIVERY_PARTNER_API
   );
 
   return response.data;
@@ -417,7 +419,7 @@ export const getAdminManagedDeliveryPartner = async (
   partnerId: number
 ): Promise<AdminManagedDeliveryPartner> => {
   const response = await api.get<AdminManagedDeliveryPartner>(
-    `/admin/delivery/partners/${partnerId}`
+    `${DELIVERY_PARTNER_API}/${partnerId}`
   );
 
   return response.data;
@@ -428,7 +430,7 @@ export const createAdminDeliveryPartner = async (
   data: CreateDeliveryPartnerRequest
 ): Promise<AdminManagedDeliveryPartner> => {
   const response = await api.post<AdminManagedDeliveryPartner>(
-    "/admin/delivery/partners",
+    DELIVERY_PARTNER_API,
     data
   );
 
@@ -441,7 +443,7 @@ export const updateAdminDeliveryPartner = async (
   data: UpdateDeliveryPartnerRequest
 ): Promise<AdminManagedDeliveryPartner> => {
   const response = await api.put<AdminManagedDeliveryPartner>(
-    `/admin/delivery/partners/${partnerId}`,
+    `${DELIVERY_PARTNER_API}/${partnerId}`,
     data
   );
 
@@ -452,9 +454,9 @@ export const updateAdminDeliveryPartner = async (
 export const updateAdminDeliveryPartnerStatus = async (
   partnerId: number,
   active: boolean
-): Promise<{ message: string }> => {
-  const response = await api.patch<{ message: string }>(
-    `/admin/delivery/partners/${partnerId}/status`,
+): Promise<AdminManagedDeliveryPartner> => {
+  const response = await api.patch<AdminManagedDeliveryPartner>(
+    `${DELIVERY_PARTNER_API}/${partnerId}/status`,
     { active }
   );
 
