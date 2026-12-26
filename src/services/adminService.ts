@@ -463,6 +463,19 @@ export const updateAdminDeliveryPartnerStatus = async (
   return response.data;
 };
 
+// Reset delivery partner password.
+export const resetAdminDeliveryPartnerPassword = async (
+  partnerId: number,
+  newPassword: string
+): Promise<{ message: string }> => {
+  const response = await api.patch<{ message: string }>(
+    `${DELIVERY_PARTNER_API}/${partnerId}/password`,
+    { newPassword }
+  );
+
+  return response.data;
+};
+
 // =====================================================
 // PRODUCT MANAGEMENT
 // =====================================================

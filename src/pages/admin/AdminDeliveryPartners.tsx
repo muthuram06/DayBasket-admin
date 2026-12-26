@@ -11,6 +11,9 @@ import {
   X,
   Loader2,
   RefreshCw,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import {
@@ -18,6 +21,7 @@ import {
   createAdminDeliveryPartner,
   updateAdminDeliveryPartner,
   updateAdminDeliveryPartnerStatus,
+  resetAdminDeliveryPartnerPassword,
 } from "../../services/adminService";
 
 import type {
@@ -39,6 +43,7 @@ const AdminDeliveryPartners = () => {
   const [partners, setPartners] = useState<AdminManagedDeliveryPartner[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -51,12 +56,31 @@ const AdminDeliveryPartners = () => {
 
   const [form, setForm] = useState(emptyForm);
 
+  // Password reset state
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetPartner, setResetPartner] =
+    useState<AdminManagedDeliveryPartner | null>(null);
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [resetError, setResetError] = useState("");
+  const [resetSaving, setResetSaving] = useState(false);
+
+  // ==========================================
+  // LOAD PARTNERS
+  // ==========================================
+
   const loadPartners = async () => {
     try {
       setLoading(true);
       setError("");
 
       const data = await getAdminManagedDeliveryPartners();
+
       setPartners(data);
     } catch (err: any) {
       console.error("Failed to load delivery partners:", err);
@@ -74,13 +98,22 @@ const AdminDeliveryPartners = () => {
     loadPartners();
   }, []);
 
+  // ==========================================
+  // SUMMARY
+  // ==========================================
+
   const activeCount = partners.filter((p) => p.isActive).length;
   const inactiveCount = partners.length - activeCount;
 
   const completedCount = partners.reduce(
-    (total, partner) => total + (partner.completedDeliveries || 0),
+    (total, partner) =>
+      total + (partner.completedDeliveries || 0),
     0
   );
+
+  // ==========================================
+  // SEARCH AND FILTER
+  // ==========================================
 
   const filteredPartners = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -101,6 +134,10 @@ const AdminDeliveryPartners = () => {
     });
   }, [partners, search, filter]);
 
+  // ==========================================
+  // CREATE PARTNER
+  // ==========================================
+
   const openCreateModal = () => {
     setEditingPartner(null);
     setForm(emptyForm);
@@ -108,14 +145,22 @@ const AdminDeliveryPartners = () => {
     setModalOpen(true);
   };
 
-  const openEditModal = (partner: AdminManagedDeliveryPartner) => {
+  // ==========================================
+  // EDIT PARTNER
+  // ==========================================
+
+  const openEditModal = (
+    partner: AdminManagedDeliveryPartner
+  ) => {
     setEditingPartner(partner);
+
     setForm({
       fullName: partner.fullName || "",
       email: partner.email || "",
       phone: partner.phone || "",
       password: "",
     });
+
     setError("");
     setModalOpen(true);
   };
@@ -128,7 +173,13 @@ const AdminDeliveryPartners = () => {
     setForm(emptyForm);
   };
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  // ==========================================
+  // CREATE / UPDATE PARTNER
+  // ==========================================
+
+  const handleSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
     setError("");
@@ -169,8 +220,14 @@ const AdminDeliveryPartners = () => {
           phone,
         };
 
-        await updateAdminDeliveryPartner(editingPartner.userId, payload);
-        setSuccess("Delivery partner details updated successfully.");
+        await updateAdminDeliveryPartner(
+          editingPartner.userId,
+          payload
+        );
+
+        setSuccess(
+          "Delivery partner details updated successfully."
+        );
       } else {
         const payload: CreateDeliveryPartnerRequest = {
           fullName,
@@ -180,6 +237,7 @@ const AdminDeliveryPartners = () => {
         };
 
         await createAdminDeliveryPartner(payload);
+
         setSuccess("Delivery partner created successfully.");
       }
 
@@ -200,6 +258,10 @@ const AdminDeliveryPartners = () => {
       setSaving(false);
     }
   };
+
+  // ==========================================
+  // ACTIVATE / DEACTIVATE PARTNER
+  // ==========================================
 
   const handleStatusChange = async (
     partner: AdminManagedDeliveryPartner
@@ -236,6 +298,111 @@ const AdminDeliveryPartners = () => {
     }
   };
 
+  // ==========================================
+  // OPEN PASSWORD RESET MODAL
+  // ==========================================
+
+  const openResetModal = (
+    partner: AdminManagedDeliveryPartner
+  ) => {
+    setResetPartner(partner);
+
+    setNewPassword("");
+    setConfirmPassword("");
+
+    setResetError("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+
+    setResetModalOpen(true);
+  };
+
+  const closeResetModal = () => {
+    if (resetSaving) return;
+
+    setResetModalOpen(false);
+    setResetPartner(null);
+
+    setNewPassword("");
+    setConfirmPassword("");
+    setResetError("");
+  };
+
+  // ==========================================
+  // RESET PASSWORD
+  // ==========================================
+
+  const handlePasswordReset = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    setResetError("");
+    setSuccess("");
+
+    if (!resetPartner) {
+      setResetError("Delivery partner information is missing.");
+      return;
+    }
+
+    if (!newPassword || !confirmPassword) {
+      setResetError("Please fill in both password fields.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setResetError(
+        "Password must contain at least 8 characters."
+      );
+      return;
+    }
+
+    if (newPassword.length > 72) {
+      setResetError(
+        "Password must not exceed 72 characters."
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setResetError("Passwords do not match.");
+      return;
+    }
+
+    try {
+      setResetSaving(true);
+
+      await resetAdminDeliveryPartnerPassword(
+        resetPartner.userId,
+        newPassword
+      );
+
+      setResetModalOpen(false);
+      setResetPartner(null);
+
+      setNewPassword("");
+      setConfirmPassword("");
+
+      setSuccess(
+        `Password reset successfully for ${resetPartner.fullName}.`
+      );
+    } catch (err: any) {
+      console.error("Failed to reset partner password:", err);
+
+      setResetError(
+        err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          "Unable to reset password. Please try again."
+      );
+    } finally {
+      setResetSaving(false);
+    }
+  };
+
+  // ==========================================
+  // FORMAT DATE
+  // ==========================================
+
   const formatDate = (value: string) => {
     if (!value) return "—";
 
@@ -250,14 +417,21 @@ const AdminDeliveryPartners = () => {
     });
   };
 
+  // ==========================================
+  // UI
+  // ==========================================
+
   return (
     <div className="space-y-7">
-      {/* Header */}
+
+      {/* HEADER */}
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">
             Delivery Partners
           </h1>
+
           <p className="mt-2 text-sm text-slate-500">
             Register, manage and monitor your delivery team.
           </p>
@@ -283,7 +457,8 @@ const AdminDeliveryPartners = () => {
         </div>
       </div>
 
-      {/* Notifications */}
+      {/* NOTIFICATIONS */}
+
       {error && !modalOpen && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -296,7 +471,8 @@ const AdminDeliveryPartners = () => {
         </div>
       )}
 
-      {/* Summary cards */}
+      {/* SUMMARY CARDS */}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           title="Total Partners"
@@ -327,13 +503,15 @@ const AdminDeliveryPartners = () => {
         />
       </div>
 
-      {/* Search and filters */}
+      {/* SEARCH AND FILTERS */}
+
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
           <Search
             size={18}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
           />
+
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -365,12 +543,14 @@ const AdminDeliveryPartners = () => {
         </div>
       </div>
 
-      {/* Partners table */}
+      {/* PARTNER DIRECTORY */}
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="font-semibold text-slate-900">
             Partner Directory
           </h2>
+
           <p className="mt-1 text-xs text-slate-500">
             Showing {filteredPartners.length} of {partners.length} partners
           </p>
@@ -388,16 +568,18 @@ const AdminDeliveryPartners = () => {
         ) : filteredPartners.length === 0 ? (
           <div className="px-5 py-14 text-center">
             <Users className="mx-auto mb-3 text-slate-300" size={34} />
+
             <p className="font-medium text-slate-700">
               No delivery partners found
             </p>
+
             <p className="mt-1 text-sm text-slate-500">
               Try changing your search or add a new partner.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[950px] text-left text-sm">
+            <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-4">Partner</th>
@@ -426,6 +608,7 @@ const AdminDeliveryPartners = () => {
                           <p className="font-semibold text-slate-800">
                             {partner.fullName}
                           </p>
+
                           <p className="mt-0.5 text-xs text-slate-500">
                             {partner.email}
                           </p>
@@ -463,6 +646,19 @@ const AdminDeliveryPartners = () => {
 
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
+
+                        {/* RESET PASSWORD */}
+
+                        <button
+                          title="Reset partner password"
+                          onClick={() => openResetModal(partner)}
+                          className="rounded-lg border border-blue-200 p-2 text-blue-600 hover:bg-blue-50"
+                        >
+                          <KeyRound size={16} />
+                        </button>
+
+                        {/* EDIT */}
+
                         <button
                           title="Edit partner"
                           onClick={() => openEditModal(partner)}
@@ -470,6 +666,8 @@ const AdminDeliveryPartners = () => {
                         >
                           <Pencil size={16} />
                         </button>
+
+                        {/* ACTIVATE / DEACTIVATE */}
 
                         <button
                           title={
@@ -496,10 +694,12 @@ const AdminDeliveryPartners = () => {
         )}
       </div>
 
-      {/* Create / Edit modal */}
+      {/* CREATE / EDIT PARTNER MODAL */}
+
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
           <div className="my-8 w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">
@@ -507,6 +707,7 @@ const AdminDeliveryPartners = () => {
                     ? "Edit Delivery Partner"
                     : "Add Delivery Partner"}
                 </h2>
+
                 <p className="mt-1 text-sm text-slate-500">
                   {editingPartner
                     ? "Update the partner's contact information."
@@ -534,6 +735,7 @@ const AdminDeliveryPartners = () => {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Full Name *
                 </label>
+
                 <input
                   required
                   value={form.fullName}
@@ -549,6 +751,7 @@ const AdminDeliveryPartners = () => {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Email Address *
                 </label>
+
                 <input
                   required
                   type="email"
@@ -565,6 +768,7 @@ const AdminDeliveryPartners = () => {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Phone Number *
                 </label>
+
                 <input
                   required
                   value={form.phone}
@@ -581,10 +785,12 @@ const AdminDeliveryPartners = () => {
                   <label className="mb-1.5 block text-sm font-medium text-slate-700">
                     Temporary Password *
                   </label>
+
                   <input
                     required
                     type="password"
                     minLength={8}
+                    maxLength={72}
                     value={form.password}
                     onChange={(event) =>
                       setForm({ ...form, password: event.target.value })
@@ -592,6 +798,7 @@ const AdminDeliveryPartners = () => {
                     placeholder="Minimum 8 characters"
                     className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
                   />
+
                   <p className="mt-1 text-xs text-slate-500">
                     The password will be securely hashed by the backend.
                   </p>
@@ -613,7 +820,10 @@ const AdminDeliveryPartners = () => {
                   disabled={saving}
                   className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {saving && <Loader2 size={16} className="animate-spin" />}
+                  {saving && (
+                    <Loader2 size={16} className="animate-spin" />
+                  )}
+
                   {saving
                     ? "Saving..."
                     : editingPartner
@@ -625,9 +835,194 @@ const AdminDeliveryPartners = () => {
           </div>
         </div>
       )}
+
+      {/* RESET PASSWORD MODAL */}
+
+      {resetModalOpen && resetPartner && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4">
+          <div className="my-8 w-full max-w-md rounded-2xl bg-white shadow-2xl">
+
+            {/* MODAL HEADER */}
+
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                  <KeyRound size={22} />
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Reset Password
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Set a new partner login password.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={closeResetModal}
+                disabled={resetSaving}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* MODAL FORM */}
+
+            <form
+              onSubmit={handlePasswordReset}
+              className="space-y-5 p-6"
+            >
+              <div className="rounded-lg border border-blue-100 bg-blue-50 p-3">
+                <p className="text-sm font-semibold text-slate-800">
+                  {resetPartner.fullName}
+                </p>
+
+                <p className="mt-1 text-xs text-slate-600">
+                  {resetPartner.email}
+                </p>
+              </div>
+
+              {resetError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {resetError}
+                </div>
+              )}
+
+              {/* NEW PASSWORD */}
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  New Password *
+                </label>
+
+                <div className="relative">
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={72}
+                    value={newPassword}
+                    onChange={(event) =>
+                      setNewPassword(event.target.value)
+                    }
+                    placeholder="Enter new password"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 pr-11 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                  >
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
+                  </button>
+                </div>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  Password must contain 8–72 characters.
+                </p>
+              </div>
+
+              {/* CONFIRM PASSWORD */}
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  Confirm New Password *
+                </label>
+
+                <div className="relative">
+                  <input
+                    required
+                    type={showConfirmPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={72}
+                    value={confirmPassword}
+                    onChange={(event) =>
+                      setConfirmPassword(event.target.value)
+                    }
+                    placeholder="Re-enter new password"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 pr-11 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmPassword(!showConfirmPassword)
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide password"
+                        : "Show password"
+                    }
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* SECURITY NOTE */}
+
+              <div className="rounded-lg border border-amber-100 bg-amber-50 p-3">
+                <p className="text-xs leading-5 text-amber-800">
+                  The new password will replace the existing password.
+                  The partner must use the new password for future logins.
+                  The password is securely hashed by the backend.
+                </p>
+              </div>
+
+              {/* ACTION BUTTONS */}
+
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
+                <button
+                  type="button"
+                  onClick={closeResetModal}
+                  disabled={resetSaving}
+                  className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={resetSaving}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {resetSaving && (
+                    <Loader2 size={16} className="animate-spin" />
+                  )}
+
+                  {resetSaving
+                    ? "Resetting..."
+                    : "Reset Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
+// ==========================================
+// SUMMARY CARD
+// ==========================================
 
 interface SummaryCardProps {
   title: string;
@@ -652,13 +1047,18 @@ const SummaryCard = ({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-500">{title}</p>
+        <p className="text-sm font-medium text-slate-500">
+          {title}
+        </p>
+
         <div className={`rounded-lg p-2.5 ${colors[color]}`}>
           {icon}
         </div>
       </div>
 
-      <p className="mt-4 text-3xl font-bold text-slate-900">{value}</p>
+      <p className="mt-4 text-3xl font-bold text-slate-900">
+        {value}
+      </p>
     </div>
   );
 };
