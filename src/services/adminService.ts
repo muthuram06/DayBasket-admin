@@ -581,3 +581,83 @@ export const updateAdminCustomerStatus = async (
 
   return response.data;
 };
+
+// =====================================================
+// DELIVERY PARTNER EARNINGS & PAYMENTS
+// =====================================================
+
+export interface PartnerEarningsSummary {
+  currentRate: number;
+  totalEarned: number;
+  totalPaid: number;
+  pendingBalance: number;
+}
+
+export interface PartnerEarningRecord {
+  earningId: number;
+  orderId: number;
+  orderNumber: string;
+  earningRate: number;
+  earningAmount: number;
+  earnedAt: string;
+}
+
+export interface PartnerPaymentRecord {
+  paymentId: number;
+  amount: number;
+  paymentMethod: string;
+  referenceNumber: string | null;
+  notes: string | null;
+  paidAt: string;
+  recordedBy?: string;
+}
+
+export interface AdminPartnerEarnings {
+  summary: PartnerEarningsSummary;
+  earningsHistory: PartnerEarningRecord[];
+  paymentHistory: PartnerPaymentRecord[];
+}
+
+export interface RecordPartnerPaymentRequest {
+  amount: number;
+  paymentMethod: "UPI" | "BANK_TRANSFER" | "CASH" | "OTHER";
+  referenceNumber?: string;
+  notes?: string;
+}
+
+// Get a partner's earnings and payment history.
+export const getAdminPartnerEarnings = async (
+  partnerId: number
+): Promise<AdminPartnerEarnings> => {
+  const response = await api.get<AdminPartnerEarnings>(
+    `${DELIVERY_PARTNER_API}/${partnerId}/earnings`
+  );
+
+  return response.data;
+};
+
+// Update the earning rate for a partner.
+export const updateAdminPartnerEarningRate = async (
+  partnerId: number,
+  earningRate: number
+) => {
+  const response = await api.patch(
+    `${DELIVERY_PARTNER_API}/${partnerId}/earning-rate`,
+    { earningRate }
+  );
+
+  return response.data;
+};
+
+// Record a payment made to a delivery partner.
+export const recordAdminPartnerPayment = async (
+  partnerId: number,
+  request: RecordPartnerPaymentRequest
+) => {
+  const response = await api.post(
+    `${DELIVERY_PARTNER_API}/${partnerId}/payments`,
+    request
+  );
+
+  return response.data;
+};

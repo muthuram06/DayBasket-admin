@@ -14,7 +14,10 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Wallet,
 } from "lucide-react";
+
+import PartnerFinanceModal from "./PartnerFinanceModal";
 
 import {
   getAdminManagedDeliveryPartners,
@@ -70,6 +73,10 @@ const AdminDeliveryPartners = () => {
   const [resetError, setResetError] = useState("");
   const [resetSaving, setResetSaving] = useState(false);
 
+  // Partner finance modal state
+  const [financePartner, setFinancePartner] =
+    useState<AdminManagedDeliveryPartner | null>(null);
+
   // ==========================================
   // LOAD PARTNERS
   // ==========================================
@@ -106,8 +113,7 @@ const AdminDeliveryPartners = () => {
   const inactiveCount = partners.length - activeCount;
 
   const completedCount = partners.reduce(
-    (total, partner) =>
-      total + (partner.completedDeliveries || 0),
+    (total, partner) => total + (partner.completedDeliveries || 0),
     0
   );
 
@@ -149,9 +155,7 @@ const AdminDeliveryPartners = () => {
   // EDIT PARTNER
   // ==========================================
 
-  const openEditModal = (
-    partner: AdminManagedDeliveryPartner
-  ) => {
+  const openEditModal = (partner: AdminManagedDeliveryPartner) => {
     setEditingPartner(partner);
 
     setForm({
@@ -225,9 +229,7 @@ const AdminDeliveryPartners = () => {
           payload
         );
 
-        setSuccess(
-          "Delivery partner details updated successfully."
-        );
+        setSuccess("Delivery partner details updated successfully.");
       } else {
         const payload: CreateDeliveryPartnerRequest = {
           fullName,
@@ -351,16 +353,12 @@ const AdminDeliveryPartners = () => {
     }
 
     if (newPassword.length < 8) {
-      setResetError(
-        "Password must contain at least 8 characters."
-      );
+      setResetError("Password must contain at least 8 characters.");
       return;
     }
 
     if (newPassword.length > 72) {
-      setResetError(
-        "Password must not exceed 72 characters."
-      );
+      setResetError("Password must not exceed 72 characters.");
       return;
     }
 
@@ -415,6 +413,21 @@ const AdminDeliveryPartners = () => {
       month: "short",
       year: "numeric",
     });
+  };
+
+  // ==========================================
+  // OPEN FINANCIAL WORKSPACE
+  // ==========================================
+
+  const openFinanceModal = (
+    partner: AdminManagedDeliveryPartner
+  ) => {
+    setSuccess("");
+    setFinancePartner(partner);
+  };
+
+  const closeFinanceModal = () => {
+    setFinancePartner(null);
   };
 
   // ==========================================
@@ -579,7 +592,7 @@ const AdminDeliveryPartners = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
+            <table className="w-full min-w-[1150px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-4">Partner</th>
@@ -647,9 +660,21 @@ const AdminDeliveryPartners = () => {
                     <td className="px-5 py-4">
                       <div className="flex justify-end gap-2">
 
+                        {/* FINANCIAL WORKSPACE */}
+
+                        <button
+                          type="button"
+                          title="View earnings and manage payouts"
+                          onClick={() => openFinanceModal(partner)}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
+                        >
+                          <Wallet size={16} />
+                        </button>
+
                         {/* RESET PASSWORD */}
 
                         <button
+                          type="button"
                           title="Reset partner password"
                           onClick={() => openResetModal(partner)}
                           className="rounded-lg border border-blue-200 p-2 text-blue-600 hover:bg-blue-50"
@@ -660,6 +685,7 @@ const AdminDeliveryPartners = () => {
                         {/* EDIT */}
 
                         <button
+                          type="button"
                           title="Edit partner"
                           onClick={() => openEditModal(partner)}
                           className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 hover:text-emerald-700"
@@ -670,6 +696,7 @@ const AdminDeliveryPartners = () => {
                         {/* ACTIVATE / DEACTIVATE */}
 
                         <button
+                          type="button"
                           title={
                             partner.isActive
                               ? "Deactivate partner"
@@ -716,6 +743,7 @@ const AdminDeliveryPartners = () => {
               </div>
 
               <button
+                type="button"
                 onClick={closeModal}
                 disabled={saving}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
@@ -842,8 +870,6 @@ const AdminDeliveryPartners = () => {
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4">
           <div className="my-8 w-full max-w-md rounded-2xl bg-white shadow-2xl">
 
-            {/* MODAL HEADER */}
-
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
@@ -862,6 +888,7 @@ const AdminDeliveryPartners = () => {
               </div>
 
               <button
+                type="button"
                 onClick={closeResetModal}
                 disabled={resetSaving}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
@@ -869,8 +896,6 @@ const AdminDeliveryPartners = () => {
                 <X size={20} />
               </button>
             </div>
-
-            {/* MODAL FORM */}
 
             <form
               onSubmit={handlePasswordReset}
@@ -1007,14 +1032,24 @@ const AdminDeliveryPartners = () => {
                     <Loader2 size={16} className="animate-spin" />
                   )}
 
-                  {resetSaving
-                    ? "Resetting..."
-                    : "Reset Password"}
+                  {resetSaving ? "Resetting..." : "Reset Password"}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* PARTNER FINANCIAL WORKSPACE */}
+
+      {financePartner && (
+        <PartnerFinanceModal
+          partner={financePartner}
+          onClose={closeFinanceModal}
+          onSuccess={(message) => {
+            setSuccess(message);
+          }}
+        />
       )}
     </div>
   );
