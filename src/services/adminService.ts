@@ -30,7 +30,36 @@ export interface AdminOrder {
   paymentStatus: string;
   deliveryAddress: string;
   orderedAt: string;
+
+  // Customer-selected GPS destination
+  deliveryLatitude: number | null;
+  deliveryLongitude: number | null;
+  deliveryAccuracyMeters: number | null;
+
   items: AdminOrderItem[];
+}
+
+// GPS details returned by GET /admin/orders/{orderId}/location
+export interface AdminOrderLocation {
+  orderId: number;
+  orderNumber: string;
+  partnerId: number | null;
+
+  customerLatitude: number | null;
+  customerLongitude: number | null;
+  customerAccuracyMeters: number | null;
+
+  pickupLatitude: number | null;
+  pickupLongitude: number | null;
+  pickupAccuracyMeters: number | null;
+  pickupRecordedAt: string | null;
+
+  deliveryLatitude: number | null;
+  deliveryLongitude: number | null;
+  deliveryAccuracyMeters: number | null;
+  deliveryRecordedAt: string | null;
+
+  distanceKm: number | null;
 }
 
 // Legacy format used by the existing Orders page.
@@ -103,7 +132,6 @@ export interface AdminCategory {
   isActive?: boolean;
 }
 
-
 export interface AdminCategoryRequest {
   name: string;
   slug: string;
@@ -133,9 +161,7 @@ export const updateAdminCategory = async (
   return response.data;
 };
 
-export const deleteAdminCategory = async (
-  categoryId: number
-) => {
+export const deleteAdminCategory = async (categoryId: number) => {
   const response = await api.delete(
     `/admin/categories/${categoryId}`
   );
@@ -200,6 +226,17 @@ const getValue = (
   }
 
   return undefined;
+};
+
+// Convert optional numeric values without converting null to zero.
+const nullableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const numberValue = Number(value);
+
+  return Number.isFinite(numberValue) ? numberValue : null;
 };
 
 // Normalize order items.
@@ -285,6 +322,22 @@ const normalizeOrder = (raw: any): AdminOrder => ({
       "createdat"
     ) ?? "",
 
+  deliveryLatitude: nullableNumber(
+    getValue(raw, "deliveryLatitude", "deliverylatitude")
+  ),
+
+  deliveryLongitude: nullableNumber(
+    getValue(raw, "deliveryLongitude", "deliverylongitude")
+  ),
+
+  deliveryAccuracyMeters: nullableNumber(
+    getValue(
+      raw,
+      "deliveryAccuracyMeters",
+      "deliveryaccuracymeters"
+    )
+  ),
+
   items: Array.isArray(raw.items)
     ? raw.items.map(normalizeOrderItem)
     : [],
@@ -344,6 +397,17 @@ export const getAdminOrders = async (
   return Array.isArray(response.data)
     ? response.data.map(normalizeOrder)
     : [];
+};
+
+// Get GPS details for an individual order.
+export const getAdminOrderLocation = async (
+  orderId: number
+): Promise<AdminOrderLocation> => {
+  const response = await api.get<AdminOrderLocation>(
+    `/admin/orders/${orderId}/location`
+  );
+
+  return response.data;
 };
 
 // Update order status.
